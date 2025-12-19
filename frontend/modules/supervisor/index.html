@@ -1,0 +1,525 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Supervisor Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/global.css">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/styles/github-dark.min.css">
+
+  <style>
+    /* Evita que el contenido en flex fuerce scroll horizontal del documento */
+    .module-content { min-width: 0; }
+
+    /* Contenedor del script: look tipo IDE y sin desbordes laterales */
+    #scriptWrap pre { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; }
+    #scriptWrap code, #scriptWrap pre {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.45;
+    }
+    #scriptWrap code.hljs { display: block; }
+
+    #scriptEditor {
+      width: 100%;
+      min-height: 55vh;
+      outline: none;
+      resize: vertical;
+      white-space: pre;
+      overflow: auto;
+    }
+  </style>
+</head>
+<body>
+  <div class="module-container">
+    <div class="module-wrapper">
+      <aside class="sidebar">
+        <h5>Acciones</h5>
+        <ul>
+          <li>
+            <a href="#" onclick="toggleReportsMenu(); return false;">Informes de Análisis</a>
+            <ul id="reportsMenu" class="mt-1 ms-3" style="display:none;">
+              <li><a href="/modules/supervisor/reports_to_review.html">Informes por Revisar</a></li>
+              <li><a href="/modules/supervisor/reports_approved.html">Informes Aprobados</a></li>
+              <li><a href="/modules/viewer/view_reports.html">Ver Reportes</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#" onclick="toggleImplementationMenu(); return false;">Implementación de modelos</a>
+            <ul id="implementationMenu" class="mt-1 ms-3" style="display:none;"></ul>
+          </li>
+          <li>
+            <a href="#" onclick="toggleModelsMenu(); return false;">Gestión de modelos</a>
+            <ul id="modelsMenu" class="mt-1 ms-3" style="display:none;"></ul>
+          </li>
+          <li><a href="/change_password.html">Cambiar contraseña</a></li>
+          <li><a href="#" onclick="logout()">Cerrar sesión</a></li>
+        </ul>
+      </aside>
+      <div class="module-content">
+        <div class="topbar d-flex justify-content-between align-items-center">
+          <h2 class="m-0">Supervisor Dashboard</h2>
+        </div>
+        <p>Selecciona un modelo autorizado en el menú izquierdo para ver su implementación.</p>
+
+        <div id="implementationSection" class="mt-3">
+          <div id="scriptEmpty" class="text-muted">Selecciona un modelo para ver el script.</div>
+          <div id="scriptWrap" style="display:none;">
+            <div class="card bg-primary bg-opacity-10">
+              <div class="card-body">
+                <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                  <h4 id="scriptTitle" class="m-0"></h4>
+                  <div class="d-flex gap-2">
+                    <button id="scriptEditBtn" type="button" class="btn btn-sm btn-outline-secondary">Editar</button>
+                    <button id="scriptSaveBtn" type="button" class="btn btn-sm btn-primary" style="display:none;">Guardar</button>
+                    <button id="scriptCancelBtn" type="button" class="btn btn-sm btn-outline-secondary" style="display:none;">Cancelar</button>
+                  </div>
+                </div>
+
+                <div class="rounded-2 overflow-auto bg-dark" style="max-height:70vh;">
+                  <pre id="scriptPre" class="m-0 p-3"><code id="scriptCode" class="language-python hljs"></code></pre>
+                  <div id="scriptEditorWrap" class="p-3" style="display:none;">
+                    <textarea id="scriptEditor" class="form-control bg-dark text-light border-secondary" spellcheck="false"></textarea>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="modelsSection" class="mt-4">
+          <!-- La selección del modelo se hace desde el menú izquierdo (subniveles).
+               Este contenedor se mantiene oculto para no mostrar texto encima de la galería,
+               pero se usa para mantener la lógica existente de carga. -->
+          <div id="modelsList" class="text-muted" style="display:none;">Cargando modelos...</div>
+          <div class="mt-3" id="modelImages" style="display:none;">
+            <div id="imagesRun" class="text-center py-5" style="display:none;">
+              <button id="imagesRunBtn" type="button" class="btn btn-primary">Run</button>
+            </div>
+            <div id="imagesLoading" class="text-center py-5" style="display:none;">
+              <div class="spinner-border text-primary" role="status" aria-label="Cargando"></div>
+              <div class="mt-2 text-muted">Cargando...</div>
+            </div>
+            <div id="modelImagesGrid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox (fullscreen) para ver imágenes -->
+  <div class="modal fade" id="imageLightbox" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen m-0">
+      <div class="modal-content bg-dark border-0 rounded-0">
+        <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-3" aria-label="Cerrar"></button>
+        <div class="modal-body d-flex justify-content-center align-items-center p-0">
+          <img id="imageLightboxImg" src="" alt="" class="img-fluid" style="max-width:100%; max-height:100vh; object-fit:contain;" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/highlight.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/highlight.js@11.9.0/languages/python.min.js"></script>
+  <script src="/assets/js/global.js"></script>
+  <script>
+    if(!requireAuth('SUPERVISOR')){/* redirect handled */}
+    else {
+      if (window.hljs) {
+        try { hljs.highlightAll(); } catch (e) {}
+      }
+
+      function escapeHtml(str){
+        return String(str).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,"&#39;").replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      }
+
+      let reportsMenuOpen = false;
+      window.toggleReportsMenu = function(){
+        reportsMenuOpen = !reportsMenuOpen;
+        const menu = document.getElementById('reportsMenu');
+        if(!menu) return;
+        menu.style.display = reportsMenuOpen ? 'block' : 'none';
+      };
+
+      let modelsMenuOpen = false;
+      window.toggleModelsMenu = function(){
+        modelsMenuOpen = !modelsMenuOpen;
+        const menu = document.getElementById('modelsMenu');
+        if(!menu) return;
+        // Mostrar/ocultar siempre; el contenido puede ser "Cargando" o "No autorizado".
+        menu.style.display = modelsMenuOpen ? 'block' : 'none';
+      };
+
+      let implementationMenuOpen = false;
+      window.toggleImplementationMenu = function(){
+        implementationMenuOpen = !implementationMenuOpen;
+        const menu = document.getElementById('implementationMenu');
+        if(!menu) return;
+        menu.style.display = implementationMenuOpen ? 'block' : 'none';
+      };
+
+      let currentScriptModelKey = null;
+      let currentScriptModelLabel = null;
+      let isEditingScript = false;
+
+      let currentImagesModelKey = null;
+      let currentImagesModelLabel = null;
+      let imagesRunBound = false;
+      let imagesRequestSeq = 0;
+
+      function setScriptEditMode(editing){
+        isEditingScript = !!editing;
+        const preEl = document.getElementById('scriptPre');
+        const editorWrap = document.getElementById('scriptEditorWrap');
+        const editBtn = document.getElementById('scriptEditBtn');
+        const saveBtn = document.getElementById('scriptSaveBtn');
+        const cancelBtn = document.getElementById('scriptCancelBtn');
+        if(preEl) preEl.style.display = isEditingScript ? 'none' : 'block';
+        if(editorWrap) editorWrap.style.display = isEditingScript ? 'block' : 'none';
+        if(editBtn) editBtn.style.display = isEditingScript ? 'none' : 'inline-block';
+        if(saveBtn) saveBtn.style.display = isEditingScript ? 'inline-block' : 'none';
+        if(cancelBtn) cancelBtn.style.display = isEditingScript ? 'inline-block' : 'none';
+      }
+
+      function bindScriptEditorButtonsOnce(){
+        const editBtn = document.getElementById('scriptEditBtn');
+        const saveBtn = document.getElementById('scriptSaveBtn');
+        const cancelBtn = document.getElementById('scriptCancelBtn');
+        const editor = document.getElementById('scriptEditor');
+        const codeEl = document.getElementById('scriptCode');
+        if(!editBtn || editBtn.dataset.bound) return;
+        editBtn.dataset.bound = '1';
+
+        editBtn.addEventListener('click', () => {
+          if(!editor || !codeEl) return;
+          editor.value = codeEl.textContent || '';
+          setScriptEditMode(true);
+          try { editor.focus(); } catch(e) {}
+        });
+
+        if(saveBtn && !saveBtn.dataset.bound){
+          saveBtn.dataset.bound = '1';
+          saveBtn.addEventListener('click', async () => {
+            if(!currentScriptModelKey || !editor || !codeEl) return;
+            const newContent = String(editor.value || '');
+            saveBtn.disabled = true;
+            try{
+              await apiPut(`/supervisor/models/${encodeURIComponent(currentScriptModelKey)}/script`, { content: newContent });
+              codeEl.textContent = newContent;
+              if (window.hljs) {
+                try { hljs.highlightElement(codeEl); } catch (e) {}
+              }
+              setScriptEditMode(false);
+              alert('Script actualizado correctamente.');
+            }catch(e){
+              const msg = (e && e.message) ? String(e.message) : 'Error desconocido';
+              alert('No se pudo guardar el script: ' + msg);
+            }finally{
+              saveBtn.disabled = false;
+            }
+          });
+        }
+
+        if(cancelBtn && !cancelBtn.dataset.bound){
+          cancelBtn.dataset.bound = '1';
+          cancelBtn.addEventListener('click', () => {
+            setScriptEditMode(false);
+          });
+        }
+      }
+
+      async function showModelScript(modelKey, modelLabel){
+        const emptyEl = document.getElementById('scriptEmpty');
+        const wrapEl = document.getElementById('scriptWrap');
+        const titleEl = document.getElementById('scriptTitle');
+        const codeEl = document.getElementById('scriptCode');
+        if(!wrapEl || !titleEl || !codeEl) return;
+
+        currentScriptModelKey = modelKey;
+        currentScriptModelLabel = modelLabel || null;
+        bindScriptEditorButtonsOnce();
+        setScriptEditMode(false);
+
+        // Al mostrar script, ocultar/limpiar la galería de imágenes
+        const imagesWrap = document.getElementById('modelImages');
+        const imagesGrid = document.getElementById('modelImagesGrid');
+        if (imagesGrid) imagesGrid.innerHTML = '';
+        if (imagesWrap) imagesWrap.style.display = 'none';
+
+        if(emptyEl) emptyEl.style.display = 'none';
+        wrapEl.style.display = 'block';
+        titleEl.textContent = modelLabel ? ('Implementación: ' + modelLabel) : 'Implementación del modelo';
+        codeEl.textContent = 'Cargando script...';
+        codeEl.className = 'language-python hljs';
+
+        try{
+          const data = await apiGet(`/supervisor/models/${encodeURIComponent(modelKey)}/script`);
+          const content = (data && data.content) ? String(data.content) : '';
+          codeEl.textContent = content || 'No hay contenido para mostrar.';
+          if (window.hljs) {
+            try { hljs.highlightElement(codeEl); } catch (e) {}
+          }
+        }catch(e){
+          const msg = (e && e.message) ? String(e.message) : 'Error desconocido';
+          codeEl.textContent = 'Error cargando el script del modelo: ' + msg;
+          if (window.hljs) {
+            try { hljs.highlightElement(codeEl); } catch (err) {}
+          }
+        }
+      }
+
+      function ensureLightbox(){
+        const modalEl = document.getElementById('imageLightbox');
+        const imgEl = document.getElementById('imageLightboxImg');
+        if(!modalEl || !imgEl || typeof bootstrap === 'undefined') return null;
+
+        // Cerrar al hacer click en el fondo oscuro (pero no sobre la imagen)
+        const bodyEl = modalEl.querySelector('.modal-body');
+        if(bodyEl && !bodyEl.dataset.boundClose){
+          bodyEl.dataset.boundClose = '1';
+          bodyEl.addEventListener('click', (ev) => {
+            if(ev.target === bodyEl){
+              bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            }
+          });
+          imgEl.addEventListener('click', (ev) => ev.stopPropagation());
+        }
+
+        // Botón X
+        const closeBtn = modalEl.querySelector('button.btn-close');
+        if(closeBtn && !closeBtn.dataset.boundClick){
+          closeBtn.dataset.boundClick = '1';
+          closeBtn.addEventListener('click', () => bootstrap.Modal.getOrCreateInstance(modalEl).hide());
+        }
+
+        return { modalEl, imgEl };
+      }
+
+      window.openImageLightbox = function(url, altText){
+        const lb = ensureLightbox();
+        if(!lb) return false;
+        lb.imgEl.src = url;
+        lb.imgEl.alt = altText || 'Imagen del modelo';
+        bootstrap.Modal.getOrCreateInstance(lb.modalEl, { backdrop: true, focus: true }).show();
+        return false;
+      };
+
+      async function showModelImages(modelKey, modelLabel){
+        const gridEl = document.getElementById('modelImagesGrid');
+        const wrapEl = document.getElementById('modelImages');
+        const runEl = document.getElementById('imagesRun');
+        const loadingEl = document.getElementById('imagesLoading');
+        const runBtn = document.getElementById('imagesRunBtn');
+        if(!gridEl) return;
+
+        // Al mostrar imágenes, ocultar/limpiar el bloque de script
+        const emptyEl = document.getElementById('scriptEmpty');
+        const scriptWrap = document.getElementById('scriptWrap');
+        const scriptTitle = document.getElementById('scriptTitle');
+        const scriptCode = document.getElementById('scriptCode');
+        if (scriptCode) scriptCode.textContent = '';
+        if (scriptTitle) scriptTitle.textContent = '';
+        if (scriptWrap) scriptWrap.style.display = 'none';
+        if (emptyEl) emptyEl.style.display = 'none';
+
+        currentScriptModelKey = null;
+        currentScriptModelLabel = null;
+        setScriptEditMode(false);
+
+        // Run -> Loading (2-6s aleatorio) -> Render imágenes
+        currentImagesModelKey = modelKey;
+        currentImagesModelLabel = modelLabel || null;
+        imagesRequestSeq++;
+
+        if(wrapEl) wrapEl.style.display = 'block';
+        if(loadingEl) loadingEl.style.display = 'none';
+        if(runEl) runEl.style.display = 'block';
+        gridEl.innerHTML = '';
+
+        if(runBtn && !imagesRunBound){
+          imagesRunBound = true;
+          runBtn.addEventListener('click', async () => {
+            if(!currentImagesModelKey) return;
+            const requestId = ++imagesRequestSeq;
+            if(runEl) runEl.style.display = 'none';
+            if(loadingEl) loadingEl.style.display = 'block';
+            gridEl.innerHTML = '';
+
+            const ms = 2000 + Math.floor(Math.random() * 4001); // 2000..6000
+            const delayPromise = new Promise(r => setTimeout(r, ms));
+            const fetchPromise = apiGet(`/supervisor/models/${encodeURIComponent(currentImagesModelKey)}/images`);
+
+            try{
+              const [data] = await Promise.all([fetchPromise, delayPromise]).then(([d]) => [d]);
+              // si el usuario cambió de modelo/ sección, ignorar
+              if(requestId !== imagesRequestSeq) return;
+              if(loadingEl) loadingEl.style.display = 'none';
+
+              const imgs = (data && data.images) ? data.images : [];
+              if(imgs.length === 0){
+                gridEl.innerHTML = '<div class="text-muted">No hay imágenes para este modelo.</div>';
+                return;
+              }
+
+              // Orden aleatorio (shuffle) en cada ejecución
+              const shuffled = imgs.slice();
+              for(let i = shuffled.length - 1; i > 0; i--){
+                const j = Math.floor(Math.random() * (i + 1));
+                const tmp = shuffled[i];
+                shuffled[i] = shuffled[j];
+                shuffled[j] = tmp;
+              }
+
+              const altText = currentImagesModelLabel ? String(currentImagesModelLabel) : 'Imagen del modelo';
+              const cards = shuffled.map(img => {
+                const url = img.url;
+                return `
+                  <div class="col-12" data-img-col="1">
+                    <div class="card overflow-hidden">
+                      <a href="#" onclick="return window.openImageLightbox && window.openImageLightbox('${escapeHtml(url)}','${escapeHtml(altText)}')" class="d-block">
+                        <img
+                          src="${escapeHtml(url)}"
+                          alt="${escapeHtml(altText)}"
+                          loading="lazy"
+                          class="w-100"
+                          data-model-img="1"
+                          style="height:auto; max-height:820px; object-fit:contain; display:block;"
+                        />
+                      </a>
+                    </div>
+                  </div>`;
+              }).join('');
+              gridEl.innerHTML = `<div class="row g-3">${cards}</div>`;
+
+              // Ajuste post-render: una columna y tamaño según orientación (vertical más grande)
+              requestAnimationFrame(() => {
+                const imgNodes = gridEl.querySelectorAll('img[data-model-img="1"]');
+                imgNodes.forEach((imgEl) => {
+                  const adjust = () => {
+                    const w = imgEl.naturalWidth || 0;
+                    const h = imgEl.naturalHeight || 0;
+                    if(!w || !h) return;
+
+                    const isLandscape = w >= (h * 1.15);
+                    if(isLandscape){
+                      imgEl.style.maxHeight = '720px';
+                    } else {
+                      imgEl.style.maxHeight = '980px';
+                    }
+                  };
+
+                  if(imgEl.complete) adjust();
+                  else imgEl.addEventListener('load', adjust, { once: true });
+                });
+              });
+            }catch(e){
+              if(requestId !== imagesRequestSeq) return;
+              if(loadingEl) loadingEl.style.display = 'none';
+              const msg = (e && e.message) ? String(e.message) : 'Error desconocido';
+              gridEl.innerHTML = '<div class="text-danger">Error cargando imágenes del modelo: ' + escapeHtml(msg) + '</div>';
+              if(runEl) runEl.style.display = 'block';
+            }
+          });
+        }
+      }
+
+      window.openImplementationModel = function(modelKey, modelLabel){
+        implementationMenuOpen = true;
+        const menu = document.getElementById('implementationMenu');
+        if(menu) menu.style.display = 'block';
+        showModelScript(modelKey, modelLabel);
+        return false;
+      };
+
+      window.openGestionModel = function(modelKey, modelLabel){
+        modelsMenuOpen = true;
+        const menu = document.getElementById('modelsMenu');
+        if(menu) menu.style.display = 'block';
+        showModelImages(modelKey, modelLabel);
+        return false;
+      };
+
+      async function loadModels(){
+        const target = document.getElementById('modelsList');
+        const menu = document.getElementById('modelsMenu');
+        const implMenu = document.getElementById('implementationMenu');
+        if(!target) return;
+
+        if(menu){
+          menu.innerHTML = '<li><span class="text-muted small">Cargando modelos...</span></li>';
+        }
+        if(implMenu){
+          implMenu.innerHTML = '<li><span class="text-muted small">Cargando modelos...</span></li>';
+        }
+        try{
+          const data = await apiGet('/supervisor/models');
+          const keys = (data && data.modelKeys) ? data.modelKeys : [];
+          const catalog = (data && data.modelCatalog) ? data.modelCatalog : [];
+          const labelMap = new Map((catalog||[]).map(m => [m.key, m.label]));
+          if(keys.length === 0){
+            target.innerHTML = '<div class="text-muted">No tienes modelos autorizados.</div>';
+            if(menu){
+              menu.innerHTML = '<li><span class="text-muted small">No tienes modelos autorizados.</span></li>';
+              menu.style.display = modelsMenuOpen ? 'block' : 'none';
+            }
+            if(implMenu){
+              implMenu.innerHTML = '<li><span class="text-muted small">No tienes modelos autorizados.</span></li>';
+              implMenu.style.display = implementationMenuOpen ? 'block' : 'none';
+            }
+            return;
+          }
+
+          if(menu){
+            const menuItems = keys.map(k => {
+              const label = labelMap.get(k) || k;
+              // subnivel del sidebar: solo mostrar modelos autorizados
+              return `<li><a href="#" onclick="return window.openGestionModel && window.openGestionModel('${escapeHtml(k)}','${escapeHtml(label)}')">${escapeHtml(label)}</a></li>`;
+            }).join('');
+            menu.innerHTML = menuItems;
+            // mantener oculto hasta que el usuario haga click en "Gestión de modelos"
+            menu.style.display = modelsMenuOpen ? 'block' : 'none';
+          }
+
+          if(implMenu){
+            const menuItems = keys.map(k => {
+              const label = labelMap.get(k) || k;
+              // subnivel del sidebar: solo mostrar modelos autorizados
+              return `<li><a href="#" onclick="return window.openImplementationModel && window.openImplementationModel('${escapeHtml(k)}','${escapeHtml(label)}')">${escapeHtml(label)}</a></li>`;
+            }).join('');
+            implMenu.innerHTML = menuItems;
+            // mantener oculto hasta que el usuario haga click en "Implementación de modelos"
+            implMenu.style.display = implementationMenuOpen ? 'block' : 'none';
+          }
+
+          const items = keys.map(k => {
+            const label = labelMap.get(k) || k;
+            // sub-nivel: se deja listo para futuras opciones (ver/analizar)
+            return `
+              <li>
+                <strong>${escapeHtml(label)}</strong>
+                <ul class="mt-1">
+                  <li class="text-muted">Autorizado</li>
+                </ul>
+              </li>`;
+          }).join('');
+          target.innerHTML = `<ul class="mb-0">${items}</ul>`;
+        }catch(e){
+          target.innerHTML = '<div class="text-danger">Error cargando modelos autorizados</div>';
+          if(menu){
+            menu.innerHTML = '<li><span class="text-danger small">Error cargando modelos.</span></li>';
+            menu.style.display = modelsMenuOpen ? 'block' : 'none';
+          }
+          if(implMenu){
+            implMenu.innerHTML = '<li><span class="text-danger small">Error cargando modelos.</span></li>';
+            implMenu.style.display = implementationMenuOpen ? 'block' : 'none';
+          }
+        }
+      }
+      loadModels();
+    }
+  </script>
+</body>
+</html>

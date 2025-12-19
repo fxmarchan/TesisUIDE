@@ -1,0 +1,329 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Visor de Reporte</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/global.css">
+</head>
+<body>
+  <div class="module-container">
+    <div class="module-wrapper">
+      <aside class="sidebar">
+        <h5>Acciones</h5>
+        <ul>
+          <li><a href="/modules/viewer/view_reports.html">Volver a lista</a></li>
+          <li><a href="/change_password.html">Cambiar contraseña</a></li>
+          <li><a href="#" onclick="logout(); return false;">Cerrar sesión</a></li>
+        </ul>
+      </aside>
+
+      <div class="module-content">
+        <div class="topbar d-flex justify-content-between align-items-center">
+          <div>
+            <h2 class="m-0" id="title">Visor de Reporte</h2>
+            <div class="text-muted small" id="subtitle"></div>
+          </div>
+          <div class="d-flex gap-2">
+            <a class="btn btn-outline-secondary btn-sm" href="/modules/viewer/view_reports.html">Volver</a>
+            <button id="btnExport" type="button" class="btn btn-outline-secondary btn-sm" style="display:none;">Export PDF</button>
+          </div>
+        </div>
+
+        <div id="loading" class="text-muted">Cargando...</div>
+
+        <div id="main" style="display:none;">
+          <div class="card p-3 mb-3">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+              <div>
+                <div class="text-muted small" id="metaLine"></div>
+                <div class="mt-1" id="statusBadge"></div>
+              </div>
+              <div class="text-muted small" id="timestamps"></div>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12 col-lg-3">
+              <div class="card">
+                <div class="card-body">
+                  <h6 class="m-0">Imágenes / Modelos</h6>
+                  <div class="text-muted small mt-1">Selecciona una imagen para verla.</div>
+                  <div class="list-group mt-3" id="imagesList"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 col-lg-9">
+              <div class="card overflow-hidden">
+                <div class="card-body">
+                  <h6 class="m-0" id="imageTitle">Imagen</h6>
+                </div>
+                <img id="imageEl" src="" alt="" class="w-100" style="height:auto; max-height:980px; object-fit:contain; display:block;" />
+              </div>
+
+              <div class="card mt-3">
+                <div class="card-body">
+                  <h6 class="m-0">Conclusiones del analista</h6>
+                  <div id="analystConclusion" class="form-control mt-3" style="min-height:180px; background:#f8f9fa;"></div>
+                </div>
+              </div>
+
+              <div class="card mt-3">
+                <div class="card-body">
+                  <h6 class="m-0">Observaciones del supervisor</h6>
+                  <div class="text-muted small mt-1">Historial (cronológico).</div>
+                  <div id="obsList" class="mt-3"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/global.js"></script>
+  <script>
+    if(!requireAuth()){/* redirect handled */}
+    else {
+      const session = getSession();
+      const role = session && session.user ? session.user.role : null;
+      if(!(role === 'ANALYST' || role === 'SUPERVISOR' || role === 'VIEWER')){
+        window.location.href = '/unauthorized.html';
+      }
+
+      function escapeHtml(str){
+        return String(str)
+          .replace(/&/g,'&amp;')
+          .replace(/"/g,'&quot;')
+          .replace(/'/g,'&#39;')
+          .replace(/</g,'&lt;')
+          .replace(/>/g,'&gt;');
+      }
+
+      function fmtDate(s){
+        const raw = String(s || '');
+        return raw ? raw.replace('T',' ').slice(0,19) : '';
+      }
+
+      function statusBadge(s){
+        const v = String(s||'');
+        if(v === 'DRAFT') return '<span class="badge text-bg-secondary">DRAFT</span>';
+        if(v === 'IN_REVIEW') return '<span class="badge text-bg-warning">IN_REVIEW</span>';
+        if(v === 'OBSERVED') return '<span class="badge text-bg-info">OBSERVED</span>';
+        if(v === 'APPROVED') return '<span class="badge text-bg-success">APPROVED</span>';
+        return '<span class="badge text-bg-secondary">' + escapeHtml(v) + '</span>';
+      }
+
+      function sanitizeRichTextHtml(html){
+        try{
+          const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+          const allowedTags = new Set([
+            'B','STRONG','I','EM','U','S','DEL','SUB','SUP',
+            'SPAN','DIV','P','BR',
+            'UL','OL','LI',
+            'BLOCKQUOTE','PRE','CODE',
+            'FONT'
+          ]);
+          const allowedAttrs = new Set(['style','face','size','color']);
+
+          const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT, null);
+          const toRemove = [];
+          while(walker.nextNode()){
+            const el = walker.currentNode;
+            const tag = (el && el.tagName) ? el.tagName.toUpperCase() : '';
+            if(!allowedTags.has(tag)){
+              toRemove.push(el);
+              continue;
+            }
+            const attrs = Array.from(el.attributes || []);
+            for(const a of attrs){
+              const name = String(a.name || '').toLowerCase();
+              if(!allowedAttrs.has(name)) el.removeAttribute(a.name);
+            }
+          }
+
+          for(const el of toRemove){
+            if(!el || !el.parentNode) continue;
+            const text = doc.createTextNode(el.textContent || '');
+            el.parentNode.replaceChild(text, el);
+          }
+
+          const media = doc.body.querySelectorAll('img,video,audio,object,embed,iframe,svg,canvas,source,track,form,input,button,textarea,select');
+          media.forEach(n => n.remove());
+
+          return doc.body.innerHTML;
+        }catch(_e){
+          return '';
+        }
+      }
+
+      async function downloadPdf(reportId){
+        const s = getSession();
+        const headers = {};
+        if(s && s.token) headers['Authorization'] = 'Bearer ' + s.token;
+        const res = await fetch(window.location.origin + '/viewer/reports/' + encodeURIComponent(reportId) + '/pdf', { headers });
+        if(!res.ok){
+          const err = await res.json().catch(()=>({ error: 'No se pudo exportar' }));
+          throw new Error(err.error || ('Error ' + res.status));
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'reporte_' + reportId + '.pdf';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const reportId = params.get('id');
+      if(!reportId){
+        document.getElementById('loading').innerHTML = '<div class="text-danger">Falta el parámetro id.</div>';
+      }
+
+      let report = null;
+      let images = [];
+      let observations = [];
+      let activeImageId = null;
+
+      function renderImagesList(){
+        const list = document.getElementById('imagesList');
+        if(!list) return;
+        if(!images.length){
+          list.innerHTML = '<div class="text-muted">Sin imágenes.</div>';
+          return;
+        }
+        const items = images.map(img => {
+          const active = (String(img.id) === String(activeImageId));
+          const cls = active ? 'list-group-item list-group-item-action active' : 'list-group-item list-group-item-action';
+          const label = img.model_label || img.model_type || 'Modelo';
+          const name = img.image_ref || '';
+          return `<a href="#" class="${cls}" data-id="${escapeHtml(String(img.id))}"><div class="fw-semibold">${escapeHtml(label)}</div><div class="small">${escapeHtml(name)}</div></a>`;
+        }).join('');
+        list.innerHTML = items;
+        list.querySelectorAll('a[data-id]').forEach(a => {
+          a.addEventListener('click', (ev) => {
+            ev.preventDefault();
+            activeImageId = a.getAttribute('data-id');
+            renderActive();
+          });
+        });
+      }
+
+      function renderObservationsForImage(imgId){
+        const obs = document.getElementById('obsList');
+        if(!obs) return;
+        const idNum = Number(imgId);
+        const rows = (observations || []).filter(o => {
+          const rid = o.report_image_id ? Number(o.report_image_id) : null;
+          return rid === null || rid === idNum;
+        });
+        if(!rows.length){
+          obs.innerHTML = '<div class="text-muted">Sin observaciones.</div>';
+          return;
+        }
+        obs.innerHTML = rows.map(o => {
+          const who = o.supervisor_name || 'Supervisor';
+          const when = fmtDate(o.created_at);
+          const text = escapeHtml(o.observation || '');
+          return `
+            <div class="border rounded p-2 mb-2" style="background:#fff7e6;">
+              <div class="text-muted small">${escapeHtml(who)} · ${escapeHtml(when)}</div>
+              <div class="mt-1" style="white-space:pre-wrap;">${text}</div>
+            </div>`;
+        }).join('');
+      }
+
+      function renderActive(){
+        renderImagesList();
+
+        const img = images.find(i => String(i.id) === String(activeImageId)) || images[0] || null;
+        if(!img){
+          document.getElementById('imageTitle').textContent = 'Imagen';
+          document.getElementById('imageEl').src = '';
+          document.getElementById('analystConclusion').innerHTML = '';
+          document.getElementById('obsList').innerHTML = '<div class="text-muted">Sin observaciones.</div>';
+          return;
+        }
+        activeImageId = String(img.id);
+
+        const title = (img.model_label || img.model_type || 'Modelo') + ' — ' + (img.image_ref || '');
+        document.getElementById('imageTitle').textContent = title;
+        const imageEl = document.getElementById('imageEl');
+        if(imageEl){
+          imageEl.src = img.image_url || '';
+          imageEl.alt = title;
+        }
+
+        const conc = document.getElementById('analystConclusion');
+        if(conc){
+          const html = img.analyst_conclusion ? sanitizeRichTextHtml(img.analyst_conclusion) : '';
+          conc.innerHTML = html || '<div class="text-muted">(Sin conclusión)</div>';
+        }
+
+        renderObservationsForImage(img.id);
+      }
+
+      function renderHeader(){
+        const v = (typeof report.report_version === 'number' && report.report_version > 0) ? report.report_version : 1;
+        document.getElementById('title').textContent = 'Reporte #' + report.id + ' (v' + v + ')';
+        document.getElementById('subtitle').textContent = 'Solo lectura';
+
+        const meta = [];
+        meta.push('Analista: ' + (report.analyst_name || '-'));
+        meta.push('Supervisor: ' + (report.supervisor_name || '-'));
+        document.getElementById('metaLine').textContent = meta.join(' | ');
+        document.getElementById('statusBadge').innerHTML = statusBadge(report.status);
+
+        const ts = [];
+        ts.push('Creado: ' + fmtDate(report.created_at));
+        if(report.approved_at) ts.push('Aprobado: ' + fmtDate(report.approved_at));
+        document.getElementById('timestamps').textContent = ts.join(' · ');
+
+        const exportBtn = document.getElementById('btnExport');
+        if(exportBtn){
+          if(String(report.status) === 'APPROVED'){
+            exportBtn.style.display = 'inline-block';
+            exportBtn.disabled = false;
+            exportBtn.addEventListener('click', async () => {
+              exportBtn.disabled = true;
+              try{ await downloadPdf(report.id); }
+              catch(e){ alert(String(e && e.message ? e.message : 'No se pudo exportar')); }
+              finally{ exportBtn.disabled = false; }
+            });
+          } else {
+            exportBtn.style.display = 'none';
+          }
+        }
+      }
+
+      async function load(){
+        if(!reportId) return;
+        try{
+          const data = await apiGet('/viewer/reports/' + encodeURIComponent(reportId));
+          report = data.report;
+          images = (data && data.images) ? data.images : [];
+          observations = (data && data.observations) ? data.observations : [];
+
+          document.getElementById('loading').style.display = 'none';
+          document.getElementById('main').style.display = 'block';
+
+          if(images.length) activeImageId = String(images[0].id);
+          renderHeader();
+          renderActive();
+        }catch(_e){
+          document.getElementById('loading').innerHTML = '<div class="text-danger">No se pudo cargar el reporte.</div>';
+        }
+      }
+
+      load();
+    }
+  </script>
+</body>
+</html>

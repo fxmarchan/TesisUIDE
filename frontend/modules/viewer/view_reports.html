@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Ver Reportes</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/global.css">
+</head>
+<body>
+  <div class="module-container">
+    <div class="module-wrapper">
+      <aside class="sidebar">
+        <h5>Acciones</h5>
+        <ul>
+          <li><a href="/change_password.html">Cambiar contraseña</a></li>
+          <li><a href="#" onclick="logout(); return false;">Cerrar sesión</a></li>
+        </ul>
+      </aside>
+
+      <div class="module-content">
+        <div class="topbar d-flex justify-content-between align-items-center">
+          <h2 class="m-0">Ver Reportes</h2>
+        </div>
+
+        <div class="card p-3">
+          <div class="d-flex flex-wrap align-items-center gap-2">
+            <label class="m-0">Estado</label>
+            <select id="statusFilter" class="form-select form-select-sm" style="width:auto;">
+              <option value="">Todos</option>
+              <option value="DRAFT">Draft</option>
+              <option value="IN_REVIEW">In Review</option>
+              <option value="OBSERVED">Observed</option>
+              <option value="APPROVED">Approved</option>
+            </select>
+
+            <div id="analystFilterWrap" class="d-flex align-items-center gap-2" style="display:none;">
+              <label class="m-0">Analista</label>
+              <select id="analystFilter" class="form-select form-select-sm" style="width:auto;"></select>
+            </div>
+          </div>
+        </div>
+
+        <div id="listSection" class="mt-3">
+          <div class="text-muted">Cargando...</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/global.js"></script>
+  <script>
+    if(!requireAuth()){/* redirect handled */}
+    else {
+      const session = getSession();
+      const role = session && session.user ? session.user.role : null;
+      if(!(role === 'ANALYST' || role === 'SUPERVISOR' || role === 'VIEWER')){
+        window.location.href = '/unauthorized.html';
+      }
+
+      function escapeHtml(str){
+        return String(str)
+          .replace(/&/g,'&amp;')
+          .replace(/"/g,'&quot;')
+          .replace(/'/g,'&#39;')
+          .replace(/</g,'&lt;')
+          .replace(/>/g,'&gt;');
+      }
+
+      function fmtDate(s){
+        const raw = String(s || '');
+        return raw ? raw.replace('T',' ').slice(0,19) : '';
+      }
+
+      function statusBadge(s){
+        const v = String(s||'');
+        if(v === 'DRAFT') return '<span class="badge text-bg-secondary">DRAFT</span>';
+        if(v === 'IN_REVIEW') return '<span class="badge text-bg-warning">IN_REVIEW</span>';
+        if(v === 'OBSERVED') return '<span class="badge text-bg-info">OBSERVED</span>';
+        if(v === 'APPROVED') return '<span class="badge text-bg-success">APPROVED</span>';
+        return '<span class="badge text-bg-secondary">' + escapeHtml(v) + '</span>';
+      }
+
+      async function downloadPdf(reportId){
+        const s = getSession();
+        const headers = {};
+        if(s && s.token) headers['Authorization'] = 'Bearer ' + s.token;
+        const res = await fetch(window.location.origin + '/viewer/reports/' + encodeURIComponent(reportId) + '/pdf', { headers });
+        if(!res.ok){
+          const err = await res.json().catch(()=>({ error: 'No se pudo exportar' }));
+          throw new Error(err.error || ('Error ' + res.status));
+        }
+        const blob = await res.blob();
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'reporte_' + reportId + '.pdf';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      async function deleteReport(reportId){
+        await apiDelete('/viewer/reports/' + encodeURIComponent(reportId));
+      }
+
+      async function loadAnalysts(){
+        const wrap = document.getElementById('analystFilterWrap');
+        const sel = document.getElementById('analystFilter');
+        if(!(role === 'SUPERVISOR' || role === 'VIEWER')){
+          if(wrap) wrap.style.display = 'none';
+          return;
+        }
+        if(wrap) wrap.style.display = 'flex';
+        if(sel) sel.innerHTML = '<option value="">Todos</option>';
+        try{
+          const data = await apiGet('/viewer/analysts');
+          const rows = (data && data.analysts) ? data.analysts : [];
+          const opts = ['<option value="">Todos</option>'].concat(rows.map(a => {
+            return `<option value="${escapeHtml(String(a.id))}">${escapeHtml(a.name || ('Analyst ' + a.id))}</option>`;
+          }));
+          if(sel) sel.innerHTML = opts.join('');
+        }catch(_e){
+          if(sel) sel.innerHTML = '<option value="">Todos</option>';
+        }
+      }
+
+      async function loadList(){
+        const target = document.getElementById('listSection');
+        const status = (role === 'VIEWER') ? 'APPROVED' : (document.getElementById('statusFilter')?.value || '');
+        const analystId = (role === 'SUPERVISOR' || role === 'VIEWER')
+          ? (document.getElementById('analystFilter')?.value || '')
+          : '';
+
+        if(target) target.innerHTML = '<div class="text-muted">Cargando...</div>';
+
+        const qs = [];
+        if(status) qs.push('status=' + encodeURIComponent(status));
+        if(analystId) qs.push('analystId=' + encodeURIComponent(analystId));
+        const url = '/viewer/reports' + (qs.length ? ('?' + qs.join('&')) : '');
+
+        try{
+          const data = await apiGet(url);
+          const rows = (data && data.reports) ? data.reports : [];
+          if(!rows.length){
+            if(target) target.innerHTML = '<div class="text-muted">No hay reportes para mostrar.</div>';
+            return;
+          }
+
+          const body = rows.map(r => {
+            const id = r.id;
+            const v = (typeof r.report_version === 'number' && r.report_version > 0) ? r.report_version : 1;
+            const st = String(r.status || '');
+            const canExport = st === 'APPROVED';
+            const canDelete = (role !== 'VIEWER') && (st === 'DRAFT' || st === 'OBSERVED');
+
+            const viewHref = '/modules/viewer/report_view.html?id=' + encodeURIComponent(id);
+
+            const analystName = r.analyst_name ? escapeHtml(r.analyst_name) : '<span class="text-muted">-</span>';
+            const supervisorName = r.supervisor_name ? escapeHtml(r.supervisor_name) : '<span class="text-muted">-</span>';
+
+            const exportBtn = canExport
+              ? `<button class="btn btn-outline-secondary btn-sm" data-act="export" data-id="${id}">Export PDF</button>`
+              : `<button class="btn btn-outline-secondary btn-sm" disabled>Export PDF</button>`;
+
+            const deleteBtn = (role === 'VIEWER')
+              ? ''
+              : (canDelete
+                ? `<button class="btn btn-outline-danger btn-sm" data-act="delete" data-id="${id}">Delete</button>`
+                : `<button class="btn btn-outline-danger btn-sm" disabled>Delete</button>`);
+
+            return `
+              <tr>
+                <td>${id}</td>
+                <td>${analystName}</td>
+                <td>v${v}</td>
+                <td>${statusBadge(st)}</td>
+                <td>${fmtDate(r.created_at)}</td>
+                <td>${r.approved_at ? fmtDate(r.approved_at) : '<span class="text-muted">-</span>'}</td>
+                <td>${supervisorName}</td>
+                <td class="text-nowrap">
+                  <a class="btn btn-primary btn-sm" href="${viewHref}">View Report</a>
+                  ${exportBtn}
+                  ${deleteBtn}
+                </td>
+              </tr>`;
+          }).join('');
+
+          if(target){
+            target.innerHTML = `
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Analista</th>
+                      <th>Versión</th>
+                      <th>Estado</th>
+                      <th>Creado</th>
+                      <th>Aprobado</th>
+                      <th>Supervisor</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody>${body}</tbody>
+                </table>
+              </div>`;
+
+            // Bind actions
+            target.querySelectorAll('button[data-act="export"]').forEach(btn => {
+              btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-id');
+                btn.disabled = true;
+                try{ await downloadPdf(id); }
+                catch(e){ alert(String(e && e.message ? e.message : 'No se pudo exportar')); }
+                finally{ btn.disabled = false; }
+              });
+            });
+
+            target.querySelectorAll('button[data-act="delete"]').forEach(btn => {
+              btn.addEventListener('click', async () => {
+                const id = btn.getAttribute('data-id');
+                if(!confirm('¿Eliminar el reporte #' + id + '? (Solo permitido en DRAFT u OBSERVED)')) return;
+                btn.disabled = true;
+                try{ await deleteReport(id); await loadList(); }
+                catch(e){ alert(String(e && e.message ? e.message : 'No se pudo eliminar')); btn.disabled = false; }
+              });
+            });
+          }
+        }catch(_e){
+          if(target) target.innerHTML = '<div class="text-danger">Error cargando reportes.</div>';
+        }
+      }
+
+      // Refresh button removed by request.
+      document.getElementById('statusFilter')?.addEventListener('change', () => loadList());
+      document.getElementById('analystFilter')?.addEventListener('change', () => loadList());
+
+      (async function init(){
+        if(role === 'VIEWER'){
+          const st = document.getElementById('statusFilter');
+          if(st){ st.value = 'APPROVED'; st.disabled = true; }
+        }
+        await loadAnalysts();
+        await loadList();
+      })();
+    }
+  </script>
+</body>
+</html>

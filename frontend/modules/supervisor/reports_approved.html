@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Supervisor - Informes Aprobados</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/global.css">
+</head>
+<body>
+  <div class="module-container">
+    <div class="module-wrapper">
+      <aside class="sidebar">
+        <h5>Acciones</h5>
+        <ul>
+          <li>
+            <a href="#" onclick="toggleReportsMenu(); return false;">Informes de Análisis</a>
+            <ul id="reportsMenu" class="mt-1 ms-3" style="display:block;">
+              <li><a href="/modules/supervisor/reports_to_review.html">Informes por Revisar</a></li>
+              <li><a href="/modules/supervisor/reports_approved.html">Informes Aprobados</a></li>
+              <li><a href="/modules/viewer/view_reports.html">Ver Reportes</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#" onclick="toggleImplementationMenu(); return false;">Implementación de modelos</a>
+            <ul id="implementationMenu" class="mt-1 ms-3" style="display:none;"></ul>
+          </li>
+          <li>
+            <a href="#" onclick="toggleModelsMenu(); return false;">Gestión de modelos</a>
+            <ul id="modelsMenu" class="mt-1 ms-3" style="display:none;"></ul>
+          </li>
+          <li><a href="/change_password.html">Cambiar contraseña</a></li>
+          <li><a href="#" onclick="logout()">Cerrar sesión</a></li>
+        </ul>
+      </aside>
+
+      <div class="module-content">
+        <div class="topbar d-flex justify-content-between align-items-center">
+          <h2 class="m-0">Informes Aprobados</h2>
+        </div>
+
+        <div class="card p-3">
+          <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <div class="text-muted">Listado de reportes en estado APPROVED (más recientes primero).</div>
+            <button id="btnRefresh" type="button" class="btn btn-outline-secondary btn-sm">Refrescar</button>
+          </div>
+        </div>
+
+        <div id="listSection" class="mt-3">
+          <div class="text-muted">Cargando...</div>
+        </div>
+
+        <div class="d-flex justify-content-between align-items-center mt-3" id="pager" style="display:none;">
+          <button id="btnPrev" type="button" class="btn btn-outline-secondary btn-sm">Anterior</button>
+          <div class="text-muted small" id="pageInfo">Página 1</div>
+          <button id="btnNext" type="button" class="btn btn-outline-secondary btn-sm">Siguiente</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/global.js"></script>
+  <script>
+    if(!requireAuth('SUPERVISOR')){/* redirect handled */}
+    else {
+      function escapeHtml(str){
+        return String(str)
+          .replace(/&/g,'&amp;')
+          .replace(/"/g,'&quot;')
+          .replace(/'/g,"&#39;")
+          .replace(/</g,'&lt;')
+          .replace(/>/g,'&gt;');
+      }
+
+      let reportsMenuOpen = true;
+      window.toggleReportsMenu = function(){
+        reportsMenuOpen = !reportsMenuOpen;
+        const menu = document.getElementById('reportsMenu');
+        if(menu) menu.style.display = reportsMenuOpen ? 'block' : 'none';
+      };
+
+      let modelsMenuOpen = false;
+      window.toggleModelsMenu = function(){
+        modelsMenuOpen = !modelsMenuOpen;
+        const menu = document.getElementById('modelsMenu');
+        if(menu) menu.style.display = modelsMenuOpen ? 'block' : 'none';
+      };
+
+      let implementationMenuOpen = false;
+      window.toggleImplementationMenu = function(){
+        implementationMenuOpen = !implementationMenuOpen;
+        const menu = document.getElementById('implementationMenu');
+        if(menu) menu.style.display = implementationMenuOpen ? 'block' : 'none';
+      };
+
+      async function loadModelsMenus(){
+        const modelsMenu = document.getElementById('modelsMenu');
+        const implMenu = document.getElementById('implementationMenu');
+        if(modelsMenu) modelsMenu.innerHTML = '<li><span class="text-muted small">Cargando...</span></li>';
+        if(implMenu) implMenu.innerHTML = '<li><span class="text-muted small">Cargando...</span></li>';
+        try{
+          const data = await apiGet('/supervisor/models');
+          const keys = (data && data.modelKeys) ? data.modelKeys : [];
+          const catalog = (data && data.modelCatalog) ? data.modelCatalog : [];
+          const labelMap = new Map((catalog||[]).map(m => [m.key, m.label]));
+
+          const items = keys.map(k => {
+            const label = labelMap.get(k) || k;
+            const href = '/modules/supervisor/index.html?model=' + encodeURIComponent(k) + '&label=' + encodeURIComponent(label);
+            return `<li><a href="${href}">${escapeHtml(label)}</a></li>`;
+          }).join('');
+
+          if(modelsMenu){
+            modelsMenu.innerHTML = items || '<li><span class="text-muted small">No autorizado.</span></li>';
+            modelsMenu.style.display = modelsMenuOpen ? 'block' : 'none';
+          }
+          if(implMenu){
+            implMenu.innerHTML = items || '<li><span class="text-muted small">No autorizado.</span></li>';
+            implMenu.style.display = implementationMenuOpen ? 'block' : 'none';
+          }
+        }catch(e){
+          if(modelsMenu) modelsMenu.innerHTML = '<li><span class="text-danger small">Error cargando.</span></li>';
+          if(implMenu) implMenu.innerHTML = '<li><span class="text-danger small">Error cargando.</span></li>';
+        }
+      }
+
+      function fmtDate(s){
+        const raw = String(s || '');
+        return raw ? raw.replace('T',' ').slice(0,19) : '';
+      }
+
+      let page = 1;
+      const pageSize = 10;
+
+      async function loadList(){
+        const target = document.getElementById('listSection');
+        const pager = document.getElementById('pager');
+        const info = document.getElementById('pageInfo');
+        const prev = document.getElementById('btnPrev');
+        const next = document.getElementById('btnNext');
+
+        if(target) target.innerHTML = '<div class="text-muted">Cargando...</div>';
+        if(pager) pager.style.display = 'none';
+
+        try{
+          const data = await apiGet('/supervisor/reports?status=APPROVED&page=' + encodeURIComponent(page) + '&pageSize=' + encodeURIComponent(pageSize));
+          const rows = (data && data.reports) ? data.reports : [];
+          const total = (data && typeof data.total === 'number') ? data.total : rows.length;
+          const maxPage = Math.max(1, Math.ceil(total / pageSize));
+
+          if(!rows.length){
+            if(target) target.innerHTML = '<div class="text-muted">No hay reportes aprobados.</div>';
+            return;
+          }
+
+          const body = rows.map(r => {
+            const id = r.id;
+            const analyst = r.analyst_name || '-';
+            const submitted = fmtDate(r.submitted_at);
+            const approved = fmtDate(r.approved_at);
+            const thumb = r.thumbnail_url ? `<img src="${escapeHtml(r.thumbnail_url)}" alt="thumb" style="width:56px; height:40px; object-fit:cover; border-radius:6px;" />` : '<span class="text-muted">-</span>';
+            const href = '/modules/supervisor/report_review.html?id=' + encodeURIComponent(id);
+            return `
+              <tr>
+                <td>${id}</td>
+                <td>${escapeHtml(analyst)}</td>
+                <td>${escapeHtml(submitted)}</td>
+                <td>${escapeHtml(approved)}</td>
+                <td><span class="badge text-bg-success">APPROVED</span></td>
+                <td>${thumb}</td>
+                <td><a class="btn btn-outline-primary btn-sm" href="${href}">Ver</a></td>
+              </tr>`;
+          }).join('');
+
+          if(target){
+            target.innerHTML = `
+              <div class="table-responsive">
+                <table class="table table-hover align-middle">
+                  <thead>
+                    <tr>
+                      <th>ID</th>
+                      <th>Analista</th>
+                      <th>Enviado</th>
+                      <th>Aprobado</th>
+                      <th>Estado</th>
+                      <th>Preview</th>
+                      <th>Acción</th>
+                    </tr>
+                  </thead>
+                  <tbody>${body}</tbody>
+                </table>
+              </div>`;
+          }
+
+          if(info) info.textContent = `Página ${page} / ${maxPage}`;
+          if(prev) prev.disabled = page <= 1;
+          if(next) next.disabled = page >= maxPage;
+          if(pager) pager.style.display = 'flex';
+        }catch(e){
+          if(target) target.innerHTML = '<div class="text-danger">Error cargando reportes.</div>';
+        }
+      }
+
+      document.getElementById('btnRefresh')?.addEventListener('click', () => loadList());
+      document.getElementById('btnPrev')?.addEventListener('click', () => { if(page > 1){ page--; loadList(); } });
+      document.getElementById('btnNext')?.addEventListener('click', () => { page++; loadList(); });
+
+      loadModelsMenus();
+      loadList();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,1273 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Analyst Dashboard</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/global.css">
+</head>
+<body>
+  <div class="module-container">
+    <div class="module-wrapper">
+      <aside class="sidebar">
+        <h5>Acciones</h5>
+        <ul>
+          <li>
+            <a href="#" onclick="toggleModelsMenu(); return false;">Gestión de modelos</a>
+            <ul id="modelsMenu" class="mt-1 ms-3" style="display:none;"></ul>
+          </li>
+          <li>
+            <a href="#" onclick="toggleReportsMenu(); return false;">Informes de Análisis</a>
+            <ul id="reportsMenu" class="mt-1 ms-3" style="display:none;">
+              <li><a href="/modules/analyst/my_reports.html">Mis Informes</a></li>
+              <li><a href="/modules/viewer/view_reports.html">Ver Reportes</a></li>
+            </ul>
+          </li>
+          <li><a href="/change_password.html">Cambiar contraseña</a></li>
+          <li><a href="#" onclick="logout()">Cerrar sesión</a></li>
+        </ul>
+      </aside>
+      <div class="module-content">
+        <div class="topbar d-flex justify-content-between align-items-center">
+          <h2 class="m-0">Analyst Dashboard</h2>
+        </div>
+        <p>Bandeja de casos / alertas.</p>
+
+        <div id="casesSection" class="mt-3">
+          <p class="text-muted">Cargando casos...</p>
+        </div>
+
+        <div id="modelsSection" class="mt-4" style="display:none;">
+          <div class="mt-3" id="modelImages" style="display:block;">
+            <h4 id="analystModelTitle" class="m-0"></h4>
+
+            <div id="imagesLoading" class="text-center py-5" style="display:none;">
+              <div class="spinner-border text-primary" role="status" aria-label="Cargando"></div>
+              <div class="mt-2 text-muted">Cargando...</div>
+            </div>
+
+            <div id="richTextToolbar" class="card mt-3" style="display:none;">
+              <div class="card-body">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Historial">
+                    <button id="fmtUndo" type="button" class="btn btn-outline-secondary">Deshacer</button>
+                    <button id="fmtRedo" type="button" class="btn btn-outline-secondary">Rehacer</button>
+                  </div>
+
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Estilos">
+                    <button id="fmtBold" type="button" class="btn btn-outline-secondary"><strong>B</strong></button>
+                    <button id="fmtItalic" type="button" class="btn btn-outline-secondary"><em>I</em></button>
+                    <button id="fmtUnderline" type="button" class="btn btn-outline-secondary"><span style="text-decoration:underline;">U</span></button>
+                    <button id="fmtStrike" type="button" class="btn btn-outline-secondary"><span style="text-decoration:line-through;">S</span></button>
+                  </div>
+
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Sub y super">
+                    <button id="fmtSub" type="button" class="btn btn-outline-secondary">x<sub>2</sub></button>
+                    <button id="fmtSuper" type="button" class="btn btn-outline-secondary">x<sup>2</sup></button>
+                  </div>
+
+                  <select id="fmtBlock" class="form-select form-select-sm" style="width:auto;">
+                    <option value="" selected>Formato</option>
+                    <option value="p">Párrafo</option>
+                    <option value="h1">Título 1</option>
+                    <option value="h2">Título 2</option>
+                    <option value="h3">Título 3</option>
+                    <option value="blockquote">Cita</option>
+                    <option value="pre">Código</option>
+                  </select>
+
+                  <select id="fmtFont" class="form-select form-select-sm" style="width:auto;">
+                    <option value="" selected>Fuente</option>
+                    <option value="Arial">Arial</option>
+                    <option value="Georgia">Georgia</option>
+                    <option value="Times New Roman">Times New Roman</option>
+                    <option value="Courier New">Courier New</option>
+                    <option value="Poppins">Poppins</option>
+                  </select>
+
+                  <select id="fmtSize" class="form-select form-select-sm" style="width:auto;">
+                    <option value="" selected>Tamaño</option>
+                    <option value="2">Pequeño</option>
+                    <option value="3">Normal</option>
+                    <option value="4">Grande</option>
+                    <option value="5">Muy grande</option>
+                    <option value="6">Enorme</option>
+                    <option value="7">Gigante</option>
+                  </select>
+
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Alineación">
+                    <button id="fmtAlignLeft" type="button" class="btn btn-outline-secondary">Izq</button>
+                    <button id="fmtAlignCenter" type="button" class="btn btn-outline-secondary">Cen</button>
+                    <button id="fmtAlignRight" type="button" class="btn btn-outline-secondary">Der</button>
+                    <button id="fmtAlignJustify" type="button" class="btn btn-outline-secondary">Just</button>
+                  </div>
+
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Listas e indentación">
+                    <button id="fmtBullets" type="button" class="btn btn-outline-secondary">• Lista</button>
+                    <button id="fmtNumbers" type="button" class="btn btn-outline-secondary">1. Lista</button>
+                    <button id="fmtOutdent" type="button" class="btn btn-outline-secondary">- Sangría</button>
+                    <button id="fmtIndent" type="button" class="btn btn-outline-secondary">+ Sangría</button>
+                  </div>
+
+                  <button id="fmtClear" type="button" class="btn btn-outline-secondary btn-sm">Limpiar formato</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="modelImagesGrid" style="display:none;">
+              <div id="singleNavRow" class="align-items-center justify-content-between gap-2 mb-3">
+                <button id="imgPrevBtn" type="button" class="btn btn-outline-secondary btn-sm">Anterior</button>
+                <div id="imgCounter" class="text-muted small">0 / 0</div>
+                <button id="imgNextBtn" type="button" class="btn btn-outline-secondary btn-sm">Siguiente</button>
+              </div>
+
+              <div id="singleImageCard" class="card overflow-hidden">
+                <a href="#" id="imgOpenLightbox" class="d-block">
+                  <img
+                    id="imgCurrent"
+                    src=""
+                    alt=""
+                    class="w-100"
+                    style="height:auto; max-height:980px; object-fit:contain; display:block;"
+                  />
+                </a>
+              </div>
+
+              <div id="analysisEditorCard" class="card mt-3">
+                <div class="card-body">
+                  <div class="d-flex flex-wrap align-items-start justify-content-between gap-2 mb-2">
+                    <div>
+                      <div id="analysisContextLine" class="text-muted small"></div>
+                      <div id="analysisStatusLine" class="text-muted small"></div>
+                    </div>
+                    <div class="d-flex gap-2">
+                      <button id="btnSaveDraft" type="button" class="btn btn-outline-primary btn-sm">Guardar draft</button>
+                      <button id="btnSubmitReview" type="button" class="btn btn-primary btn-sm">Enviar a revisión</button>
+                      <button id="btnNewReport" type="button" class="btn btn-outline-secondary btn-sm" style="display:none;">Crear nuevo informe</button>
+                    </div>
+                  </div>
+
+                  <div id="reportObservation" class="alert alert-warning py-2 px-3 mb-3" style="display:none;"></div>
+
+                  <div id="singleToolbarSlot" class="mb-3" style="display:none;"></div>
+                  <div
+                    id="imgNoteEditor"
+                    class="form-control js-note-editor"
+                    contenteditable="true"
+                    style="min-height:180px;"
+                  ></div>
+                </div>
+              </div>
+            </div>
+
+            <div id="allModelsNav" class="align-items-center justify-content-between gap-2 mt-3" style="display:none;">
+              <button id="allPrevBtn" type="button" class="btn btn-outline-secondary btn-sm">Anterior</button>
+              <div id="allCounter" class="text-muted small">0 / 0</div>
+              <button id="allNextBtn" type="button" class="btn btn-outline-secondary btn-sm">Siguiente</button>
+            </div>
+
+            <div id="allModelsGrid" style="display:none;"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Lightbox (fullscreen) para ver imágenes -->
+  <div class="modal fade" id="imageLightbox" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-fullscreen m-0">
+      <div class="modal-content bg-dark border-0 rounded-0">
+        <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-3" aria-label="Cerrar"></button>
+        <div class="modal-body d-flex justify-content-center align-items-center p-0">
+          <img id="imageLightboxImg" src="" alt="" class="img-fluid" style="max-width:100%; max-height:100vh; object-fit:contain;" />
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="/assets/js/global.js"></script>
+  <script>
+    if(!requireAuth('ANALYST')){/* redirect handled */}
+    else {
+      function escapeHtml(str){
+        return String(str).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,"&#39;").replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      }
+
+      // Sidebar submenu
+      const LS_MODELS_OPEN = 'fraudops_analyst_modelsMenuOpen';
+      const LS_REPORTS_OPEN = 'fraudops_analyst_reportsMenuOpen';
+      const LS_NAV_TARGET = 'fraudops_analyst_nav_target';
+
+      function readBool(key, defaultVal){
+        const v = localStorage.getItem(key);
+        if(v === null || v === undefined) return defaultVal;
+        return v === '1' || v === 'true';
+      }
+
+      function writeBool(key, val){
+        localStorage.setItem(key, val ? '1' : '0');
+      }
+
+      let modelsMenuOpen = readBool(LS_MODELS_OPEN, false);
+      window.toggleModelsMenu = function(){
+        modelsMenuOpen = !modelsMenuOpen;
+        writeBool(LS_MODELS_OPEN, modelsMenuOpen);
+        const menu = document.getElementById('modelsMenu');
+        if(!menu) return;
+        menu.style.display = modelsMenuOpen ? 'block' : 'none';
+      };
+
+      let reportsMenuOpen = readBool(LS_REPORTS_OPEN, false);
+      window.toggleReportsMenu = function(){
+        reportsMenuOpen = !reportsMenuOpen;
+        writeBool(LS_REPORTS_OPEN, reportsMenuOpen);
+        const menu = document.getElementById('reportsMenu');
+        if(!menu) return;
+        menu.style.display = reportsMenuOpen ? 'block' : 'none';
+      };
+
+      // Sections toggle
+      window.showCases = function(){
+        const cases = document.getElementById('casesSection');
+        const models = document.getElementById('modelsSection');
+        if(models) models.style.display = 'none';
+        if(cases) cases.style.display = 'block';
+
+        const tb = document.getElementById('richTextToolbar');
+        if(tb) tb.style.display = 'none';
+
+        const allNav = document.getElementById('allModelsNav');
+        if(allNav){ allNav.classList.remove('d-flex'); allNav.style.display = 'none'; }
+        return false;
+      };
+
+      function showModelsSection(){
+        const cases = document.getElementById('casesSection');
+        const models = document.getElementById('modelsSection');
+        if(cases) cases.style.display = 'none';
+        if(models) models.style.display = 'block';
+
+        const tb = document.getElementById('richTextToolbar');
+        if(tb) tb.style.display = 'none';
+
+        // Default: hide all-models navigation unless explicitly enabled by showAllModels().
+        const allNav = document.getElementById('allModelsNav');
+        if(allNav){ allNav.classList.remove('d-flex'); allNav.style.display = 'none'; }
+      }
+
+      // Lightbox
+      function ensureLightbox(){
+        const modalEl = document.getElementById('imageLightbox');
+        const imgEl = document.getElementById('imageLightboxImg');
+        if(!modalEl || !imgEl || typeof bootstrap === 'undefined') return null;
+
+        const bodyEl = modalEl.querySelector('.modal-body');
+        if(bodyEl && !bodyEl.dataset.boundClose){
+          bodyEl.dataset.boundClose = '1';
+          bodyEl.addEventListener('click', (ev) => {
+            if(ev.target === bodyEl){
+              bootstrap.Modal.getOrCreateInstance(modalEl).hide();
+            }
+          });
+          imgEl.addEventListener('click', (ev) => ev.stopPropagation());
+        }
+
+        const closeBtn = modalEl.querySelector('button.btn-close');
+        if(closeBtn && !closeBtn.dataset.boundClick){
+          closeBtn.dataset.boundClick = '1';
+          closeBtn.addEventListener('click', () => bootstrap.Modal.getOrCreateInstance(modalEl).hide());
+        }
+
+        return { modalEl, imgEl };
+      }
+
+      window.openImageLightbox = function(url, altText){
+        const lb = ensureLightbox();
+        if(!lb) return false;
+        lb.imgEl.src = url;
+        lb.imgEl.alt = altText || 'Imagen del modelo';
+        bootstrap.Modal.getOrCreateInstance(lb.modalEl, { backdrop: true, focus: true }).show();
+        return false;
+      };
+
+      // Models UI state
+      let currentImagesModelKey = null;
+      let currentImagesModelLabel = null;
+      let imagesRequestSeq = 0;
+      let currentImages = [];
+      let currentImageIndex = 0;
+      let allGraphs = [];
+      let allGraphIndex = 0;
+      let modelsMode = 'none'; // 'single' | 'all' | 'none'
+      const conclusionByKey = new Map();
+      let viewerBound = false;
+      let activeEditorEl = null;
+
+      const ACTIVE_REPORT_STORAGE_KEY = 'fraudops_active_report_id';
+      let activeReportId = null;
+      let activeReportStatus = null;
+      let activeReportObservation = null;
+      let currentSelection = null; // { modelKey, modelLabel, modelType, imageUrl, imageRef }
+
+      // Used to relocate the shared editor card depending on the view.
+      let editorHomeParent = null;
+      let editorHomeNextSibling = null;
+
+      function setActiveEditor(el){
+        if(el) activeEditorEl = el;
+      }
+
+      function getActiveEditor(){
+        const el = activeEditorEl || document.activeElement;
+        if(el && el.classList && el.classList.contains('js-note-editor')) return el;
+        const single = document.getElementById('imgNoteEditor');
+        return single || null;
+      }
+
+      function modelTypeFromModelKey(modelKey){
+        const k = String(modelKey || '').trim();
+        if(k === 'decision_tree') return 'DECISION_TREE';
+        if(k === 'neural_networks') return 'NN';
+        if(k === 'random_forest') return 'RF';
+        if(k === 'xgboost') return 'XGBOOST';
+        return null;
+      }
+
+      function selectionKey(modelType, imageRef){
+        return String(modelType || '') + '|' + String(imageRef || '');
+      }
+
+      function isEditableNow(){
+        return !activeReportStatus || activeReportStatus === 'DRAFT' || activeReportStatus === 'OBSERVED';
+      }
+
+      function renderSelectionContext(){
+        const ctx = document.getElementById('analysisContextLine');
+        if(!ctx) return;
+        if(!currentSelection){
+          ctx.textContent = '';
+          return;
+        }
+        const modelLabel = currentSelection.modelLabel || currentSelection.modelKey || '';
+        const imgLabel = currentSelection.imageRef || '';
+        ctx.textContent = `Modelo: ${modelLabel} | Imagen: ${imgLabel}`;
+      }
+
+      function loadEditorForSelection(){
+        const editor = document.getElementById('imgNoteEditor');
+        if(!editor) return;
+        if(!currentSelection){
+          editor.innerHTML = '';
+          return;
+        }
+        const k = selectionKey(currentSelection.modelType, currentSelection.imageRef);
+        const html = conclusionByKey.has(k) ? String(conclusionByKey.get(k) || '') : '';
+        editor.innerHTML = sanitizeRichTextHtml(html);
+      }
+
+      function updateReportUi(){
+        const statusLine = document.getElementById('analysisStatusLine');
+        const obs = document.getElementById('reportObservation');
+        const editor = document.getElementById('imgNoteEditor');
+        const tb = document.getElementById('richTextToolbar');
+        const saveBtn = document.getElementById('btnSaveDraft');
+        const submitBtn = document.getElementById('btnSubmitReview');
+        const newBtn = document.getElementById('btnNewReport');
+
+        const statusText = activeReportStatus ? String(activeReportStatus) : 'DRAFT';
+        if(statusLine){
+          statusLine.textContent = activeReportId ? `Reporte: #${activeReportId} | Estado: ${statusText}` : `Estado: ${statusText}`;
+        }
+
+        const canEdit = isEditableNow();
+        if(editor){
+          editor.contentEditable = canEdit ? 'true' : 'false';
+          editor.classList.toggle('bg-light', !canEdit);
+        }
+        if(tb){
+          tb.style.display = canEdit ? 'block' : 'none';
+        }
+        if(saveBtn) saveBtn.disabled = !canEdit || !currentSelection;
+        if(submitBtn) submitBtn.disabled = !canEdit || !currentSelection;
+
+        if(newBtn){
+          // If the current active report is APPROVED, allow creating a new DRAFT version.
+          const showNew = !!activeReportId && activeReportStatus === 'APPROVED';
+          newBtn.style.display = showNew ? 'inline-block' : 'none';
+          newBtn.disabled = !currentSelection;
+        }
+
+        if(obs){
+          const showObs = (activeReportStatus === 'OBSERVED' && activeReportObservation);
+          obs.style.display = showObs ? 'block' : 'none';
+          if(showObs) obs.textContent = `Observación del supervisor: ${String(activeReportObservation)}`;
+        }
+      }
+
+      function setSelection(sel){
+        currentSelection = sel || null;
+        renderSelectionContext();
+        loadEditorForSelection();
+        updateReportUi();
+      }
+
+      function cacheCurrentEditor(){
+        const editor = document.getElementById('imgNoteEditor');
+        if(!editor || !currentSelection) return;
+        const k = selectionKey(currentSelection.modelType, currentSelection.imageRef);
+        if(!k) return;
+        conclusionByKey.set(k, sanitizeRichTextHtml(editor.innerHTML));
+      }
+
+      function resetWorkingReportToDraft(newReport){
+        conclusionByKey.clear();
+        activeReportObservation = null;
+
+        if(newReport && newReport.id){
+          activeReportId = Number(newReport.id);
+          activeReportStatus = String(newReport.status || 'DRAFT');
+          localStorage.setItem(ACTIVE_REPORT_STORAGE_KEY, String(activeReportId));
+        } else {
+          activeReportId = null;
+          activeReportStatus = null;
+          localStorage.removeItem(ACTIVE_REPORT_STORAGE_KEY);
+        }
+
+        // Keep currentSelection, but reset editor contents.
+        loadEditorForSelection();
+        updateReportUi();
+      }
+
+      async function loadActiveReportFromStorage(){
+        const raw = localStorage.getItem(ACTIVE_REPORT_STORAGE_KEY);
+        const id = Number(raw);
+        if(!id) return;
+        try{
+          const reportData = await apiGet('/analyst/reports/' + encodeURIComponent(id));
+          if(!reportData || !reportData.report) throw new Error('missing report');
+          activeReportId = id;
+          activeReportStatus = String(reportData.report.status || 'DRAFT');
+          activeReportObservation = reportData.report.supervisor_observation || null;
+
+          const imagesData = await apiGet('/analyst/reports/' + encodeURIComponent(id) + '/images');
+          const imgs = (imagesData && imagesData.images) ? imagesData.images : [];
+          for(const r of (imgs || [])){
+            const k = selectionKey(r.model_type, r.image_ref);
+            conclusionByKey.set(k, sanitizeRichTextHtml(r.analyst_conclusion || ''));
+          }
+        }catch(_e){
+          localStorage.removeItem(ACTIVE_REPORT_STORAGE_KEY);
+          activeReportId = null;
+          activeReportStatus = null;
+          activeReportObservation = null;
+        }
+        renderSelectionContext();
+        loadEditorForSelection();
+        updateReportUi();
+      }
+
+      function getItemLabel(item){
+        if(item && item.modelLabel) return String(item.modelLabel);
+        if(currentImagesModelLabel) return String(currentImagesModelLabel);
+        return 'Imagen del modelo';
+      }
+
+      function applyFormat(cmd, value){
+        const editor = getActiveEditor();
+        if(!editor) return;
+        editor.focus();
+        try{ document.execCommand(cmd, false, value); }catch(_e){ /* ignore */ }
+      }
+
+      function sanitizeRichTextHtml(html){
+        try{
+          const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+          const allowedTags = new Set([
+            'B','STRONG','I','EM','U','S','DEL','SUB','SUP',
+            'SPAN','DIV','P','BR',
+            'UL','OL','LI',
+            'BLOCKQUOTE','PRE','CODE',
+            'FONT'
+          ]);
+          const allowedAttrs = new Set(['style','face','size','color']);
+
+          const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT, null);
+          const toRemove = [];
+          while(walker.nextNode()){
+            const el = walker.currentNode;
+            const tag = (el && el.tagName) ? el.tagName.toUpperCase() : '';
+            if(!allowedTags.has(tag)){
+              toRemove.push(el);
+              continue;
+            }
+            // Strip disallowed attributes
+            const attrs = Array.from(el.attributes || []);
+            for(const a of attrs){
+              const name = String(a.name || '').toLowerCase();
+              if(!allowedAttrs.has(name)) el.removeAttribute(a.name);
+            }
+          }
+
+          // Remove disallowed nodes but keep their text content
+          for(const el of toRemove){
+            if(!el || !el.parentNode) continue;
+            const text = doc.createTextNode(el.textContent || '');
+            el.parentNode.replaceChild(text, el);
+          }
+
+          // Explicitly drop any accidental media tags (defense-in-depth)
+          const media = doc.body.querySelectorAll('img,video,audio,object,embed,iframe,svg,canvas,source,track,form,input,button,textarea,select');
+          media.forEach(n => n.remove());
+
+          return doc.body.innerHTML;
+        }catch(_e){
+          return '';
+        }
+      }
+
+      function enforceTextOnlyOnEditor(editor){
+        if(!editor || editor.dataset.boundTextOnly) return;
+        editor.dataset.boundTextOnly = '1';
+
+        editor.addEventListener('focus', () => setActiveEditor(editor));
+        editor.addEventListener('click', () => setActiveEditor(editor));
+
+        editor.addEventListener('paste', (ev) => {
+          try{
+            ev.preventDefault();
+            const text = (ev.clipboardData && ev.clipboardData.getData) ? ev.clipboardData.getData('text/plain') : '';
+            applyFormat('insertText', text || '');
+          }catch(_e){ /* ignore */ }
+        });
+
+        editor.addEventListener('drop', (ev) => { try{ ev.preventDefault(); }catch(_e){} });
+        editor.addEventListener('dragover', (ev) => { try{ ev.preventDefault(); }catch(_e){} });
+      }
+
+      function saveCurrentNote(){
+        cacheCurrentEditor();
+      }
+
+      function renderCurrentImage(){
+        const gridEl = document.getElementById('modelImagesGrid');
+        const counterEl = document.getElementById('imgCounter');
+        const prevBtn = document.getElementById('imgPrevBtn');
+        const nextBtn = document.getElementById('imgNextBtn');
+        const imgEl = document.getElementById('imgCurrent');
+        const openLb = document.getElementById('imgOpenLightbox');
+        const editor = document.getElementById('imgNoteEditor');
+
+        // Single-model view: never show the all-models navigation.
+        const allNav = document.getElementById('allModelsNav');
+        if(allNav){ allNav.classList.remove('d-flex'); allNav.style.display = 'none'; }
+
+        if(!gridEl || !counterEl || !prevBtn || !nextBtn || !imgEl || !editor || !openLb) return;
+
+        if(currentImages.length === 0){
+          gridEl.style.display = 'block';
+          imgEl.src = '';
+          imgEl.alt = '';
+          counterEl.textContent = '0 / 0';
+          prevBtn.disabled = true;
+          nextBtn.disabled = true;
+          editor.innerHTML = '';
+          setSelection(null);
+          return;
+        }
+
+        const item = currentImages[currentImageIndex];
+        const url = item && item.url ? String(item.url) : '';
+        const altText = getItemLabel(item);
+        imgEl.src = url;
+        imgEl.alt = altText;
+        counterEl.textContent = `${currentImageIndex + 1} / ${currentImages.length}`;
+        prevBtn.disabled = currentImageIndex <= 0;
+        nextBtn.disabled = currentImageIndex >= currentImages.length - 1;
+
+        const modelKey = item && item.modelKey ? item.modelKey : currentImagesModelKey;
+        const modelType = modelTypeFromModelKey(modelKey);
+        const imageRef = filenameFromUrl(url);
+        setSelection({
+          modelKey,
+          modelLabel: item && item.modelLabel ? item.modelLabel : (currentImagesModelLabel || null),
+          modelType,
+          imageUrl: url,
+          imageRef
+        });
+
+        openLb.onclick = function(){
+          return window.openImageLightbox && window.openImageLightbox(url, altText);
+        };
+      }
+
+      function bindViewerOnce(){
+        if(viewerBound) return;
+        viewerBound = true;
+
+        // Capture the editor card's original position so we can restore it.
+        const editorCard = document.getElementById('analysisEditorCard');
+        if(editorCard && !editorHomeParent){
+          editorHomeParent = editorCard.parentNode;
+          editorHomeNextSibling = editorCard.nextSibling;
+        }
+
+        const prevBtn = document.getElementById('imgPrevBtn');
+        const nextBtn = document.getElementById('imgNextBtn');
+        const editor = document.getElementById('imgNoteEditor');
+        const b = document.getElementById('fmtBold');
+        const i = document.getElementById('fmtItalic');
+        const u = document.getElementById('fmtUnderline');
+        const s = document.getElementById('fmtStrike');
+        const sub = document.getElementById('fmtSub');
+        const sup = document.getElementById('fmtSuper');
+        const undoBtn = document.getElementById('fmtUndo');
+        const redoBtn = document.getElementById('fmtRedo');
+        const clearBtn = document.getElementById('fmtClear');
+        const blockSel = document.getElementById('fmtBlock');
+        const fontSel = document.getElementById('fmtFont');
+        const sizeSel = document.getElementById('fmtSize');
+        const alignLeft = document.getElementById('fmtAlignLeft');
+        const alignCenter = document.getElementById('fmtAlignCenter');
+        const alignRight = document.getElementById('fmtAlignRight');
+        const alignJustify = document.getElementById('fmtAlignJustify');
+        const bullets = document.getElementById('fmtBullets');
+        const numbers = document.getElementById('fmtNumbers');
+        const indentBtn = document.getElementById('fmtIndent');
+        const outdentBtn = document.getElementById('fmtOutdent');
+
+        const btnSaveDraft = document.getElementById('btnSaveDraft');
+        const btnSubmitReview = document.getElementById('btnSubmitReview');
+        const btnNewReport = document.getElementById('btnNewReport');
+
+        if(prevBtn){
+          prevBtn.addEventListener('click', () => {
+            if(currentImages.length === 0 || currentImageIndex <= 0) return;
+            saveCurrentNote();
+            currentImageIndex -= 1;
+            renderCurrentImage();
+          });
+        }
+
+        if(nextBtn){
+          nextBtn.addEventListener('click', () => {
+            if(currentImages.length === 0 || currentImageIndex >= currentImages.length - 1) return;
+            saveCurrentNote();
+            currentImageIndex += 1;
+            renderCurrentImage();
+          });
+        }
+
+        if(editor){
+          enforceTextOnlyOnEditor(editor);
+          editor.addEventListener('input', () => saveCurrentNote());
+        }
+
+        async function ensureReportExists(){
+          if(activeReportId) return activeReportId;
+          if(!currentSelection || !currentSelection.imageUrl){
+            throw new Error('No selection');
+          }
+          const created = await apiPost('/analyst/reports', {
+            imageUrl: String(currentSelection.imageUrl),
+            conclusionsHtml: ''
+          });
+          const id = created && created.report ? created.report.id : null;
+          if(!id) throw new Error('No report id');
+          activeReportId = Number(id);
+          activeReportStatus = 'DRAFT';
+          activeReportObservation = null;
+          localStorage.setItem(ACTIVE_REPORT_STORAGE_KEY, String(activeReportId));
+          return activeReportId;
+        }
+
+        async function upsertSelection(sel){
+          if(!sel) throw new Error('No selection');
+          const id = await ensureReportExists();
+          const k = selectionKey(sel.modelType, sel.imageRef);
+          const html = conclusionByKey.has(k) ? String(conclusionByKey.get(k) || '') : '';
+          await apiPut('/analyst/reports/' + encodeURIComponent(id) + '/images', {
+            modelType: sel.modelType,
+            imageRef: sel.imageRef,
+            analystConclusionHtml: html
+          });
+        }
+
+        function stripToText(html){
+          return String(html || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+        }
+
+        async function persistAllCachedConclusions(){
+          await ensureReportExists();
+          for(const [k, html] of conclusionByKey.entries()){
+            const raw = sanitizeRichTextHtml(html);
+            if(!stripToText(raw)) continue;
+            const parts = String(k).split('|');
+            const modelType = parts[0] || '';
+            const imageRef = parts.slice(1).join('|');
+            if(!modelType || !imageRef) continue;
+            await apiPut('/analyst/reports/' + encodeURIComponent(activeReportId) + '/images', {
+              modelType,
+              imageRef,
+              analystConclusionHtml: raw
+            });
+          }
+        }
+
+        async function onSaveDraft(){
+          try{
+            cacheCurrentEditor();
+            if(!isEditableNow()) return;
+            if(!currentSelection) return;
+            await upsertSelection(currentSelection);
+            if(activeReportId){
+              const rep = await apiGet('/analyst/reports/' + encodeURIComponent(activeReportId));
+              activeReportStatus = String(rep && rep.report ? rep.report.status : activeReportStatus || 'DRAFT');
+              activeReportObservation = rep && rep.report ? (rep.report.supervisor_observation || null) : activeReportObservation;
+            }
+            updateReportUi();
+          }catch(_e){
+            alert('No se pudo guardar el draft.');
+          }
+        }
+
+        async function onSubmitReview(){
+          try{
+            cacheCurrentEditor();
+            if(!isEditableNow()) return;
+
+            // Validate at least one image has a conclusion (client-side)
+            const hasAny = Array.from(conclusionByKey.values()).some(v => {
+              const raw = sanitizeRichTextHtml(v);
+              const txt = stripToText(raw);
+              return txt.length > 0;
+            });
+            if(!hasAny){
+              alert('Debe ingresar al menos una conclusión antes de enviar a revisión.');
+              return;
+            }
+
+            await persistAllCachedConclusions();
+            if(!activeReportId) throw new Error('No report');
+            await apiPost('/analyst/reports/' + encodeURIComponent(activeReportId) + '/submit', {});
+            activeReportStatus = 'IN_REVIEW';
+            updateReportUi();
+          }catch(e){
+            alert(String(e && e.message ? e.message : 'No se pudo enviar a revisión.'));
+          }
+        }
+
+        async function onCreateNewReport(){
+          try{
+            if(!currentSelection || !currentSelection.imageUrl){
+              alert('Seleccione una imagen para iniciar el nuevo informe.');
+              return;
+            }
+
+            // Create a new report version based on current approved report.
+            const payload = activeReportId
+              ? { parentReportId: activeReportId, conclusionsHtml: '' }
+              : { imageUrl: String(currentSelection.imageUrl), conclusionsHtml: '' };
+
+            const created = await apiPost('/analyst/reports', payload);
+            if(!created || !created.report) throw new Error('No report');
+            resetWorkingReportToDraft(created.report);
+          }catch(_e){
+            alert('No se pudo crear el nuevo informe.');
+          }
+        }
+
+        if(btnSaveDraft) btnSaveDraft.addEventListener('click', onSaveDraft);
+        if(btnSubmitReview) btnSubmitReview.addEventListener('click', onSubmitReview);
+        if(btnNewReport) btnNewReport.addEventListener('click', onCreateNewReport);
+
+        if(undoBtn) undoBtn.addEventListener('click', () => applyFormat('undo'));
+        if(redoBtn) redoBtn.addEventListener('click', () => applyFormat('redo'));
+
+        if(b) b.addEventListener('click', () => applyFormat('bold'));
+        if(i) i.addEventListener('click', () => applyFormat('italic'));
+        if(u) u.addEventListener('click', () => applyFormat('underline'));
+        if(s) s.addEventListener('click', () => applyFormat('strikeThrough'));
+        if(sub) sub.addEventListener('click', () => applyFormat('subscript'));
+        if(sup) sup.addEventListener('click', () => applyFormat('superscript'));
+
+        if(clearBtn) clearBtn.addEventListener('click', () => applyFormat('removeFormat'));
+
+        if(blockSel){
+          blockSel.addEventListener('change', () => {
+            const v = blockSel.value;
+            if(!v) return;
+            const tag = String(v).toUpperCase();
+            applyFormat('formatBlock', `<${tag}>`);
+            blockSel.value = '';
+          });
+        }
+
+        if(fontSel){
+          fontSel.addEventListener('change', () => {
+            const v = fontSel.value;
+            if(v) applyFormat('fontName', v);
+            fontSel.value = '';
+          });
+        }
+
+        if(sizeSel){
+          sizeSel.addEventListener('change', () => {
+            const v = sizeSel.value;
+            if(v) applyFormat('fontSize', v);
+            sizeSel.value = '';
+          });
+        }
+
+        if(alignLeft) alignLeft.addEventListener('click', () => applyFormat('justifyLeft'));
+        if(alignCenter) alignCenter.addEventListener('click', () => applyFormat('justifyCenter'));
+        if(alignRight) alignRight.addEventListener('click', () => applyFormat('justifyRight'));
+        if(alignJustify) alignJustify.addEventListener('click', () => applyFormat('justifyFull'));
+
+        if(bullets) bullets.addEventListener('click', () => applyFormat('insertUnorderedList'));
+        if(numbers) numbers.addEventListener('click', () => applyFormat('insertOrderedList'));
+        if(indentBtn) indentBtn.addEventListener('click', () => applyFormat('indent'));
+        if(outdentBtn) outdentBtn.addEventListener('click', () => applyFormat('outdent'));
+
+      }
+
+      async function showModelImages(modelKey, modelLabel){
+        showModelsSection();
+        modelsMode = 'single';
+
+        saveCurrentNote();
+
+        const titleEl = document.getElementById('analystModelTitle');
+        const gridEl = document.getElementById('modelImagesGrid');
+        const allEl = document.getElementById('allModelsGrid');
+        const loadingEl = document.getElementById('imagesLoading');
+        if(titleEl) titleEl.textContent = modelLabel || modelKey;
+
+        bindViewerOnce();
+
+        // Restore editor card back into the single-model layout (inside the grid card section)
+        const editorCard = document.getElementById('analysisEditorCard');
+        if(editorCard && editorHomeParent){
+          if(editorCard.parentNode !== editorHomeParent){
+            editorHomeParent.insertBefore(editorCard, editorHomeNextSibling);
+          }
+        }
+
+        // Restore single-image UI when leaving all-models mode
+        const singleNavRow = document.getElementById('singleNavRow');
+        const singleImageCard = document.getElementById('singleImageCard');
+        if(singleNavRow) singleNavRow.style.display = 'flex';
+        if(singleImageCard) singleImageCard.style.display = 'block';
+
+        currentImagesModelKey = modelKey;
+        currentImagesModelLabel = modelLabel || null;
+        currentImages = [];
+        currentImageIndex = 0;
+        allGraphs = [];
+        allGraphIndex = 0;
+
+        if(allEl) allEl.style.display = 'none';
+        if(gridEl) gridEl.style.display = 'none';
+        const allNav = document.getElementById('allModelsNav');
+        if(allNav){ allNav.classList.remove('d-flex'); allNav.style.display = 'none'; }
+
+        const requestId = ++imagesRequestSeq;
+        if(loadingEl) loadingEl.style.display = 'block';
+
+        try{
+          const data = await apiGet(`/analyst/models/${encodeURIComponent(modelKey)}/images`);
+          if(requestId !== imagesRequestSeq) return;
+
+          const imgs = (data && data.images) ? data.images : [];
+          currentImages = Array.isArray(imgs)
+            ? imgs.map(x => ({ url: x && x.url ? String(x.url) : '', modelKey, modelLabel }))
+            : [];
+
+          if(loadingEl) loadingEl.style.display = 'none';
+          if(gridEl) gridEl.style.display = 'block';
+
+          // Single-model view must not show the all-models navigation.
+          const allNav2 = document.getElementById('allModelsNav');
+          if(allNav2){ allNav2.classList.remove('d-flex'); allNav2.style.display = 'none'; }
+
+          // Place toolbar between the image and the note box (single-model view)
+          const tb = document.getElementById('richTextToolbar');
+          const slot = document.getElementById('singleToolbarSlot');
+          if(slot && tb){
+            slot.style.display = 'block';
+            slot.appendChild(tb);
+            tb.style.display = isEditableNow() ? 'block' : 'none';
+          }
+
+          if(currentImages.length === 0){
+            const counterEl = document.getElementById('imgCounter');
+            if(counterEl) counterEl.textContent = '0 / 0';
+            const editor = document.getElementById('imgNoteEditor');
+            if(editor) editor.innerHTML = '';
+            const imgEl = document.getElementById('imgCurrent');
+            if(imgEl){ imgEl.src = ''; imgEl.alt = ''; }
+            return;
+          }
+
+          renderCurrentImage();
+          updateReportUi();
+        }catch(e){
+          if(requestId !== imagesRequestSeq) return;
+          if(loadingEl) loadingEl.style.display = 'none';
+          if(gridEl) {
+            gridEl.style.display = 'block';
+            gridEl.innerHTML = '<div class="text-danger">Error cargando imágenes del modelo.</div>';
+          }
+        }
+      }
+
+      function filenameFromUrl(url){
+        const raw = String(url || '');
+        const noHash = raw.split('#')[0];
+        const noQs = noHash.split('?')[0];
+        const parts = noQs.split('/');
+        const last = parts[parts.length - 1] || '';
+        try{ return decodeURIComponent(last); }catch(_e){ return last; }
+      }
+
+      window.showAllModels = async function(){
+        showModelsSection();
+        modelsMode = 'all';
+
+        saveCurrentNote();
+
+        // In "Todos los modelos" reuse the same editor + toolbar (contextual to selected image).
+        const globalTb = document.getElementById('richTextToolbar');
+        const singleSlot = document.getElementById('singleToolbarSlot');
+        if(singleSlot && globalTb){
+          singleSlot.style.display = 'block';
+          singleSlot.appendChild(globalTb);
+          globalTb.style.display = isEditableNow() ? 'block' : 'none';
+        }
+
+        const titleEl = document.getElementById('analystModelTitle');
+        const gridEl = document.getElementById('modelImagesGrid');
+        const allEl = document.getElementById('allModelsGrid');
+        const allNav = document.getElementById('allModelsNav');
+        const loadingEl = document.getElementById('imagesLoading');
+        if(titleEl) titleEl.textContent = 'Todos los modelos';
+
+        bindViewerOnce();
+
+        // In all-models mode we want: graphs first, then the shared editor below.
+        const editorCard = document.getElementById('analysisEditorCard');
+        if(editorCard && allEl && allEl.parentNode){
+          // Put it right after the all-models grid container
+          allEl.parentNode.insertBefore(editorCard, allEl.nextSibling);
+        }
+
+        // Hide the single-model grid container (it includes the single image + prev/next row)
+        if(gridEl) gridEl.style.display = 'none';
+        if(allEl) allEl.style.display = 'none';
+        if(allNav){ allNav.classList.remove('d-flex'); allNav.style.display = 'none'; }
+
+        // In all-models mode, we keep the existing editor card visible, but hide single-image-only UI.
+        const singleNavRow = document.getElementById('singleNavRow');
+        const singleImageCard = document.getElementById('singleImageCard');
+        if(singleNavRow) singleNavRow.style.display = 'none';
+        if(singleImageCard) singleImageCard.style.display = 'none';
+
+        currentImagesModelKey = '__all__';
+        currentImagesModelLabel = null;
+        currentImages = [];
+        currentImageIndex = 0;
+
+        const requestId = ++imagesRequestSeq;
+        if(loadingEl) loadingEl.style.display = 'block';
+
+        try{
+          const modelsData = await apiGet('/analyst/models');
+          const keys = (modelsData && modelsData.modelKeys) ? modelsData.modelKeys : [];
+          const catalog = (modelsData && modelsData.modelCatalog) ? modelsData.modelCatalog : [];
+          const labelMap = new Map((catalog||[]).map(m => [m.key, m.label]));
+
+          const results = await Promise.all((keys || []).map(async (k) => {
+            const label = labelMap.get(k) || k;
+            const d = await apiGet(`/analyst/models/${encodeURIComponent(k)}/images`);
+            const imgs = (d && d.images) ? d.images : [];
+            return {
+              modelKey: k,
+              modelLabel: label,
+              images: (Array.isArray(imgs) ? imgs : []).map(x => ({ url: x && x.url ? String(x.url) : '' }))
+            };
+          }));
+
+          if(requestId !== imagesRequestSeq) return;
+
+          if(loadingEl) loadingEl.style.display = 'none';
+
+          // Group by common filename across model folders.
+          const byFile = new Map();
+          for(const r of results){
+            const modelKey = r.modelKey;
+            const modelLabel = r.modelLabel;
+            for(const img of (r.images || [])){
+              const url = img && img.url ? String(img.url) : '';
+              if(!url) continue;
+              const file = filenameFromUrl(url);
+              if(!file) continue;
+              if(!byFile.has(file)) byFile.set(file, new Map());
+              byFile.get(file).set(modelKey, { url, modelLabel });
+            }
+          }
+
+          const files = Array.from(byFile.keys()).sort((a,b) => a.localeCompare(b, undefined, { numeric: true, sensitivity: 'base' }));
+          if(!allEl) return false;
+
+          if(files.length === 0){
+            allEl.innerHTML = '<div class="text-muted">No hay imágenes para tus modelos autorizados.</div>';
+            allEl.style.display = 'block';
+            return false;
+          }
+
+          // Render ordered groups: each group is one common graph (same filename).
+          const modelOrder = (keys || []).slice();
+          const blocks = files.map((file, idx) => {
+            const perModel = byFile.get(file);
+            const cols = modelOrder.map((mk) => {
+              const entry = perModel.get(mk);
+              const label = labelMap.get(mk) || mk;
+              if(!entry || !entry.url){
+                return `
+                  <div class="col-12 col-md-6 col-lg-4">
+                    <div class="border rounded p-2 h-100">
+                      <div class="small text-muted mb-1">${escapeHtml(label)}</div>
+                      <div class="text-muted small">Sin imagen</div>
+                    </div>
+                  </div>`;
+              }
+              const url = entry.url;
+              const altText = `${label} - Gráfica ${idx + 1}`;
+              const mt = modelTypeFromModelKey(mk) || '';
+              const imageRef = filenameFromUrl(url);
+              const selKey = selectionKey(mt, imageRef);
+              return `
+                <div class="col-12 col-md-6 col-lg-4">
+                  <div class="border rounded p-2 h-100 js-all-img" data-model-key="${escapeHtml(mk)}" data-model-label="${escapeHtml(label)}" data-image-url="${escapeHtml(url)}" data-model-type="${escapeHtml(mt)}" data-image-ref="${escapeHtml(imageRef)}" data-sel-key="${escapeHtml(selKey)}" onmouseenter="window.selectAllModelsImage && window.selectAllModelsImage('${escapeHtml(mk)}','${escapeHtml(label)}','${escapeHtml(url)}')">
+                    <div class="small text-muted mb-1">${escapeHtml(label)}</div>
+                    <a href="#" onclick="return window.openImageLightbox && window.openImageLightbox('${escapeHtml(url)}','${escapeHtml(altText)}')" class="d-block">
+                      <img
+                        src="${escapeHtml(url)}"
+                        alt="${escapeHtml(altText)}"
+                        loading="lazy"
+                        class="w-100"
+                        style="height:auto; max-height:380px; object-fit:contain; display:block;"
+                      />
+                    </a>
+                  </div>
+                </div>`;
+            }).join('');
+            return `
+              <div class="card mb-3 js-graph-block">
+                <div class="card-body">
+                  <div class="d-flex align-items-center justify-content-between gap-2">
+                    <h5 class="m-0">Gráfica ${idx + 1}</h5>
+                    <div class="text-muted small">${idx + 1} / ${files.length}</div>
+                  </div>
+                  <div class="row g-2 mt-2">${cols}</div>
+                </div>
+              </div>`;
+          }).join('');
+
+          allEl.innerHTML = blocks;
+          allEl.style.display = 'block';
+
+          // Setup per-graph navigation (Anterior/Siguiente) for this view.
+          allGraphs = Array.from(allEl.querySelectorAll('.js-graph-block'));
+          allGraphIndex = 0;
+          const allPrevBtn = document.getElementById('allPrevBtn');
+          const allNextBtn = document.getElementById('allNextBtn');
+          const allCounter = document.getElementById('allCounter');
+
+          function updateAllNav(){
+            if(!allCounter) return;
+            const total = allGraphs.length;
+            const idx = Math.max(0, Math.min(allGraphIndex, total - 1));
+            allGraphIndex = idx;
+            allCounter.textContent = total ? `${idx + 1} / ${total}` : '0 / 0';
+            if(allPrevBtn) allPrevBtn.disabled = (idx <= 0);
+            if(allNextBtn) allNextBtn.disabled = (idx >= total - 1);
+          }
+
+          function showOnlyGraph(idx){
+            const total = allGraphs.length;
+            if(!total) return;
+            allGraphIndex = Math.max(0, Math.min(idx, total - 1));
+            updateAllNav();
+            allGraphs.forEach((el, i) => {
+              el.style.display = (i === allGraphIndex) ? 'block' : 'none';
+            });
+
+            // Default selection: first available image tile in this graph.
+            const current = allGraphs[allGraphIndex];
+            if(current){
+              const first = current.querySelector('.js-all-img[data-image-url]');
+              if(first){
+                const mk = first.getAttribute('data-model-key') || '';
+                const ml = first.getAttribute('data-model-label') || '';
+                const url = first.getAttribute('data-image-url') || '';
+                if(mk && url && window.selectAllModelsImage){
+                  window.selectAllModelsImage(mk, ml, url);
+                }
+              }
+            }
+            // Keep the user at the top of the visible card.
+            if(allEl && allEl.scrollIntoView){
+              allEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          }
+
+          // Show nav only when we have graphs.
+          if(allNav){
+            const show = (modelsMode === 'all' && allGraphs.length);
+            if(show){ allNav.classList.add('d-flex'); allNav.style.display = 'flex'; }
+            else { allNav.classList.remove('d-flex'); allNav.style.display = 'none'; }
+          }
+          if(modelsMode === 'all') showOnlyGraph(0);
+
+          if(allPrevBtn && !allPrevBtn.dataset.bound){
+            allPrevBtn.dataset.bound = '1';
+            allPrevBtn.addEventListener('click', () => {
+              if(modelsMode !== 'all') return;
+              if(!allGraphs.length) return;
+              saveCurrentNote();
+              showOnlyGraph(allGraphIndex - 1);
+            });
+          }
+          if(allNextBtn && !allNextBtn.dataset.bound){
+            allNextBtn.dataset.bound = '1';
+            allNextBtn.addEventListener('click', () => {
+              if(modelsMode !== 'all') return;
+              if(!allGraphs.length) return;
+              saveCurrentNote();
+              showOnlyGraph(allGraphIndex + 1);
+            });
+          }
+
+          // If user clicks a card, update the active index for navigation.
+          allGraphs.forEach((block, idx) => {
+            block.dataset.graphIndex = String(idx);
+            block.addEventListener('click', () => {
+              if(modelsMode !== 'all') return;
+              saveCurrentNote();
+              showOnlyGraph(idx);
+            });
+          });
+
+          window.selectAllModelsImage = function(modelKey, modelLabel, url){
+            if(modelsMode !== 'all') return;
+            saveCurrentNote();
+            const mt = modelTypeFromModelKey(modelKey);
+            const imageRef = filenameFromUrl(url);
+            setSelection({ modelKey, modelLabel, modelType: mt, imageUrl: url, imageRef });
+
+            const current = allGraphs[allGraphIndex];
+            if(!current) return;
+            const k = selectionKey(mt, imageRef);
+            const tiles = current.querySelectorAll('.js-all-img');
+            tiles.forEach(t => {
+              const match = (t.getAttribute('data-sel-key') || '') === k;
+              t.classList.toggle('border-primary', match);
+              t.classList.toggle('border-2', match);
+            });
+          };
+
+          return false;
+        }catch(e){
+          if(requestId !== imagesRequestSeq) return false;
+          if(loadingEl) loadingEl.style.display = 'none';
+          if(allEl) {
+            allEl.style.display = 'block';
+            allEl.innerHTML = '<div class="text-danger">Error cargando imágenes.</div>';
+          }
+          return false;
+        }
+      };
+
+      async function loadCases(){
+        const target = document.getElementById('casesSection');
+        try{
+          const data = await apiGet('/cases');
+          const cases = (data && data.cases) || [];
+          if(cases.length===0){ target.innerHTML = '<p class="text-muted">No hay casos asignados.</p>'; return; }
+          const rows = cases.map(c=>`<tr><td>${c.id}</td><td>${c.date}</td><td>${c.channel}</td><td>${c.score}</td><td>${c.status}</td></tr>`).join('');
+          target.innerHTML = `<div class="table-responsive"><table class="table table-hover"><thead><tr><th>ID</th><th>Fecha</th><th>Canal</th><th>Score</th><th>Estado</th></tr></thead><tbody>${rows}</tbody></table></div>`;
+        }catch(e){ target.innerHTML = '<div class="text-danger">Error cargando casos</div>'; }
+      }
+
+      async function loadModels(){
+        const menu = document.getElementById('modelsMenu');
+        if(menu) menu.innerHTML = '<li><span class="text-muted small">Cargando modelos...</span></li>';
+        try{
+          const data = await apiGet('/analyst/models');
+          const keys = (data && data.modelKeys) ? data.modelKeys : [];
+          const catalog = (data && data.modelCatalog) ? data.modelCatalog : [];
+          const labelMap = new Map((catalog||[]).map(m => [m.key, m.label]));
+          if(!menu) return;
+          if(keys.length === 0){
+            menu.innerHTML = '<li><span class="text-muted small">No tienes modelos autorizados.</span></li>';
+            menu.style.display = modelsMenuOpen ? 'block' : 'none';
+            return;
+          }
+          const items = [];
+          items.push('<li><a href="#" onclick="window.showAllModels && window.showAllModels(); return false;">Todos los modelos</a></li>');
+          items.push(keys.map(k => {
+            const label = labelMap.get(k) || k;
+            return `<li><a href="#" onclick='return window.showAnalystModel && window.showAnalystModel(${JSON.stringify(k)}, ${JSON.stringify(label)})'>${escapeHtml(label)}</a></li>`;
+          }).join(''));
+
+          menu.innerHTML = items.join('');
+          menu.style.display = modelsMenuOpen ? 'block' : 'none';
+        }catch(e){
+          if(menu){
+            menu.innerHTML = '<li><span class="text-danger small">Error cargando modelos.</span></li>';
+            menu.style.display = modelsMenuOpen ? 'block' : 'none';
+          }
+        }
+      }
+
+      window.showAnalystModel = function(modelKey, modelLabel){
+        modelsMenuOpen = true;
+        writeBool(LS_MODELS_OPEN, true);
+        const menu = document.getElementById('modelsMenu');
+        if(menu) menu.style.display = 'block';
+        showModelImages(modelKey, modelLabel);
+        return false;
+      };
+
+      function tryApplyNavTarget(){
+        const raw = localStorage.getItem(LS_NAV_TARGET);
+        if(!raw) return;
+        localStorage.removeItem(LS_NAV_TARGET);
+        let target = null;
+        try{ target = JSON.parse(raw); }catch(_e){ target = null; }
+        if(!target || !target.type) return;
+        if(target.type === 'all'){
+          if(window.showAllModels) window.showAllModels();
+          return;
+        }
+        if(target.type === 'model' && target.key){
+          const label = target.label || target.key;
+          window.showAnalystModel(target.key, label);
+        }
+      }
+
+      // initial load
+      (async function init(){
+        loadActiveReportFromStorage();
+        loadCases();
+        await loadModels();
+        tryApplyNavTarget();
+      })();
+    }
+  </script>
+</body>
+</html>
+ 

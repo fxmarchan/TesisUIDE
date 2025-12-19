@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gestión de usuarios - Admin</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/global.css">
+</head>
+<body>
+  <div class="module-container">
+    <div class="module-wrapper">
+      <aside class="sidebar">
+        <h5>Gestion</h5>
+        <ul>
+           <li><a href="#" onclick="document.getElementById('createUser')?.scrollIntoView()">Gestión de usuarios</a></li>
+           <li><a href="#" onclick="window.location.href='gestion_modelos.html'">Gestión de modelos</a></li>
+           <li><a href="#" onclick="logout()">Cerrar sesión</a></li>
+        </ul>
+      </aside>
+
+      <div class="module-content">
+        <div class="topbar d-flex justify-content-between align-items-center">
+          <h2 class="m-0">Gestión de usuarios</h2>
+        </div>
+
+        <div class="row gx-4">
+          <div class="col-md-4" id="createUser">
+            <div class="card p-3 mb-4">
+              <h5 class="mb-3">Crear usuario</h5>
+              <div id="createUserMsg" class="mb-2" aria-live="polite"></div>
+              <form id="createUserForm" novalidate>
+                <div class="mb-2"><label class="form-label">Usuario</label><input id="new_username" class="form-control" required /></div>
+                <div class="mb-2"><label class="form-label">Contraseña</label><input id="new_password" type="password" class="form-control" required /></div>
+                <div class="mb-2"><label class="form-label">Nombre</label><input id="new_name" class="form-control" /></div>
+                <div class="mb-2"><label class="form-label">Rol</label>
+                  <select id="new_role" class="form-select">
+                    <option>ADMIN</option><option>ANALYST</option><option>SUPERVISOR</option><option>VIEWER</option>
+                  </select>
+                </div>
+
+                <div id="new_supervisor_wrap" class="mb-2" style="display:none;">
+                  <label class="form-label">Supervisor asignado</label>
+                  <select id="new_supervisor" class="form-select"></select>
+                  <div class="form-text">Solo se muestran supervisores existentes.</div>
+                </div>
+
+                <div id="new_analyst_wrap" class="mb-2" style="display:none;">
+                  <label class="form-label">Analistas asignados</label>
+                  <select id="new_analyst" class="form-select" multiple size="4"></select>
+                  <div class="form-text">Selecciona uno o más analistas (obligatorio para VIEWER).</div>
+                </div>
+                <div class="d-grid"><button id="createBtn" class="btn btn-primary">Crear</button></div>
+              </form>
+            </div>
+          </div>
+
+          <div class="col-md-8">
+            <div class="card p-3 mb-4">
+              <h5 class="mb-3">Usuarios</h5>
+              <div id="usersMsg" class="mb-2 text-muted">Cargando usuarios...</div>
+              <div id="usersSection" class="overflow-auto" style="max-height:440px;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Edit User Modal -->
+        <div class="modal fade" id="editUserModal" tabindex="-1" aria-hidden="true">
+          <div class="modal-dialog">
+            <div class="modal-content">
+              <form id="editUserForm" onsubmit="return window.submitEditForm && window.submitEditForm(event)">
+                <div class="modal-header"><h5 class="modal-title">Editar usuario</h5><button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button></div>
+                <div class="modal-body">
+                  <input type="hidden" id="edit_id" />
+                  <div class="mb-3"><label class="form-label">Usuario</label><input id="edit_username" class="form-control" required /></div>
+                  <div class="mb-3"><label class="form-label">Nombre</label><input id="edit_name" class="form-control" /></div>
+                  <div class="mb-3"><label class="form-label">Rol</label>
+                    <select id="edit_role" class="form-select"><option>ADMIN</option><option>ANALYST</option><option>SUPERVISOR</option><option>VIEWER</option></select>
+                  </div>
+
+                  <div id="edit_supervisor_wrap" class="mb-3" style="display:none;">
+                    <label class="form-label">Supervisor asignado</label>
+                    <select id="edit_supervisor" class="form-select"></select>
+                  </div>
+
+                  <div id="edit_analyst_wrap" class="mb-3" style="display:none;">
+                    <label class="form-label">Analistas asignados</label>
+                    <select id="edit_analyst" class="form-select" multiple size="4"></select>
+                  </div>
+                  <div class="mb-3"><label class="form-label">Nueva contraseña (opcional)</label><input id="edit_password" type="password" class="form-control" /></div>
+                </div>
+                <div class="modal-footer"><button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button><button class="btn btn-primary">Guardar</button></div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+      </div> <!-- module-content -->
+    </div> <!-- module-wrapper -->
+  </div> <!-- module-container -->
+
+  <script src="/assets/js/global.js"></script>
+  <script>
+    document.addEventListener('DOMContentLoaded', function(){
+      if(!requireAuth('ADMIN')) return;
+
+      function escapeHtml(str){
+        return String(str).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/'/g,"&#39;").replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      }
+
+      const usersSection = document.getElementById('usersSection');
+      const usersMsg = document.getElementById('usersMsg');
+      const createMsg = document.getElementById('createUserMsg');
+      const createBtn = document.getElementById('createBtn');
+
+      const newRoleEl = document.getElementById('new_role');
+      const newSupWrap = document.getElementById('new_supervisor_wrap');
+      const newSupEl = document.getElementById('new_supervisor');
+      const newAnalystWrap = document.getElementById('new_analyst_wrap');
+      const newAnalystEl = document.getElementById('new_analyst');
+      const editRoleEl = document.getElementById('edit_role');
+      const editSupWrap = document.getElementById('edit_supervisor_wrap');
+      const editSupEl = document.getElementById('edit_supervisor');
+      const editAnalystWrap = document.getElementById('edit_analyst_wrap');
+      const editAnalystEl = document.getElementById('edit_analyst');
+
+      let supervisorsCache = [];
+      let analystsCache = [];
+
+      function renderSupervisorsOptions(selectEl, selectedId){
+        if(!selectEl) return;
+        const opts = (supervisorsCache || []).map(s => {
+          const sid = String(s.id);
+          const label = (s.name ? s.name : s.username);
+          const sel = (selectedId != null && String(selectedId) === sid) ? 'selected' : '';
+          return `<option value="${sid}" ${sel}>${escapeHtml(label)} (#${sid})</option>`;
+        }).join('');
+        selectEl.innerHTML = opts || '<option value="">No hay supervisores</option>';
+      }
+
+      function renderAnalystsOptions(selectEl, selectedIds){
+        if(!selectEl) return;
+        const selectedSet = new Set(
+          (Array.isArray(selectedIds) ? selectedIds : (selectedIds != null ? [selectedIds] : []))
+            .map(x => String(x))
+            .filter(Boolean)
+        );
+        const opts = (analystsCache || []).map(a => {
+          const aid = String(a.id);
+          const label = (a.name ? a.name : a.username);
+          const sel = selectedSet.has(aid) ? 'selected' : '';
+          return `<option value="${aid}" ${sel}>${escapeHtml(label)} (#${aid})</option>`;
+        }).join('');
+        selectEl.innerHTML = opts || '<option value="">No hay analistas</option>';
+      }
+
+      function toggleRoleFields(roleValue, mode){
+        const isAnalyst = String(roleValue) === 'ANALYST';
+        const isViewer = String(roleValue) === 'VIEWER';
+        if(mode === 'new'){
+          if(newSupWrap) newSupWrap.style.display = isAnalyst ? 'block' : 'none';
+          if(newSupEl) newSupEl.required = isAnalyst;
+          if(newAnalystWrap) newAnalystWrap.style.display = isViewer ? 'block' : 'none';
+          if(newAnalystEl) newAnalystEl.required = isViewer;
+        } else {
+          if(editSupWrap) editSupWrap.style.display = isAnalyst ? 'block' : 'none';
+          if(editSupEl) editSupEl.required = isAnalyst;
+          if(editAnalystWrap) editAnalystWrap.style.display = isViewer ? 'block' : 'none';
+          if(editAnalystEl) editAnalystEl.required = isViewer;
+        }
+      }
+
+      async function loadSupervisors(){
+        try{
+          const data = await apiGet('/admin/supervisors');
+          supervisorsCache = (data && data.supervisors) ? data.supervisors : [];
+          renderSupervisorsOptions(newSupEl);
+          renderSupervisorsOptions(editSupEl);
+        }catch(e){
+          supervisorsCache = [];
+          if(newSupEl) newSupEl.innerHTML = '<option value="">Error cargando supervisores</option>';
+          if(editSupEl) editSupEl.innerHTML = '<option value="">Error cargando supervisores</option>';
+        }
+      }
+
+      async function loadAnalysts(){
+        try{
+          const data = await apiGet('/admin/analysts');
+          analystsCache = (data && data.analysts) ? data.analysts : [];
+          renderAnalystsOptions(newAnalystEl);
+          renderAnalystsOptions(editAnalystEl);
+        }catch(e){
+          analystsCache = [];
+          if(newAnalystEl) newAnalystEl.innerHTML = '<option value="">Error cargando analistas</option>';
+          if(editAnalystEl) editAnalystEl.innerHTML = '<option value="">Error cargando analistas</option>';
+        }
+      }
+
+      async function loadUsers(){
+        usersMsg.textContent = 'Cargando usuarios...';
+        usersSection.innerHTML = '';
+        try{
+          const data = await apiGet('/admin/users');
+          const list = (data && data.users) ? data.users : [];
+          if(list.length === 0){ usersMsg.textContent = 'No hay usuarios.'; return; }
+          usersMsg.textContent = list.length + ' usuarios';
+
+          const rows = list.map(u => `
+            <tr>
+              <td>${u.id}</td>
+              <td>${escapeHtml(u.username)}</td>
+              <td>${escapeHtml(u.name||'')}</td>
+              <td>${u.role}</td>
+              <td>
+                <button class="btn btn-sm btn-outline-primary me-1" data-id="${u.id}" data-username="${escapeHtml(u.username)}" data-name="${escapeHtml(u.name||'')}" data-role="${u.role}" data-supervisor-id="${u.supervisor_id || ''}" data-viewer-analyst-id="${u.viewer_analyst_id || ''}" data-viewer-analyst-ids="${escapeHtml(String((u.viewer_analyst_ids || []).join(',')))}" onclick="window.adminOpenEdit && window.adminOpenEdit(${u.id})">Editar</button>
+                ${u.role === 'ADMIN'
+                  ? ''
+                  : `<button class="btn btn-sm btn-outline-danger" data-id="${u.id}" data-role="${u.role}" onclick="window.adminDeleteUser && window.adminDeleteUser(${u.id})">Eliminar</button>`
+                }
+              </td>
+            </tr>`).join('');
+
+          usersSection.innerHTML = `
+            <div class="table-responsive">
+              <table class="table table-sm table-striped mb-0">
+                <thead><tr><th>#</th><th>Usuario</th><th>Nombre</th><th>Rol</th><th>Acciones</th></tr></thead>
+                <tbody>${rows}</tbody>
+              </table>
+            </div>`;
+        }catch(err){
+          console.error(err);
+          usersMsg.textContent = 'Error cargando usuarios';
+          usersSection.innerHTML = '<div class="text-danger">' + escapeHtml(err.message||String(err)) + '</div>';
+        }
+      }
+
+      // Create user
+      document.getElementById('createUserForm').addEventListener('submit', async function(e){
+        e.preventDefault();
+        createMsg.textContent = '';
+        const username = document.getElementById('new_username').value;
+        const password = document.getElementById('new_password').value;
+        const name = document.getElementById('new_name').value;
+        const role = document.getElementById('new_role').value;
+        const supervisorId = (role === 'ANALYST') ? (newSupEl ? newSupEl.value : '') : null;
+        const selectedAnalystIds = (role === 'VIEWER' && newAnalystEl)
+          ? Array.from(newAnalystEl.selectedOptions || []).map(o => o.value).filter(Boolean)
+          : [];
+        try{
+          createBtn.disabled = true;
+          const body = { username, password, name, role };
+          if(role === 'ANALYST') body.supervisorId = supervisorId;
+          if(role === 'VIEWER') body.analystIds = selectedAnalystIds;
+          await apiPost('/admin/users', body);
+          document.getElementById('createUserForm').reset();
+          toggleRoleFields('ADMIN', 'new');
+          createMsg.innerHTML = '<div class="text-success">Usuario creado correctamente.</div>';
+          loadUsers();
+        }catch(err){ createMsg.innerHTML = '<div class="text-danger">' + escapeHtml(err.message||String(err)) + '</div>'; }
+        finally{ createBtn.disabled = false; }
+      });
+
+      // Global handlers for table buttons
+      window.adminOpenEdit = function(id){
+        const btn = document.querySelector('button[data-id="'+id+'"][data-username]');
+        if(!btn) return;
+        const username = btn.getAttribute('data-username');
+        const name = btn.getAttribute('data-name');
+        const role = btn.getAttribute('data-role');
+        const supervisorId = btn.getAttribute('data-supervisor-id') || '';
+        const viewerAnalystIds = String(btn.getAttribute('data-viewer-analyst-ids') || '')
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean);
+        document.getElementById('edit_id').value = id;
+        document.getElementById('edit_username').value = username;
+        document.getElementById('edit_name').value = name;
+        const roleSel = document.getElementById('edit_role');
+        roleSel.value = role;
+        // El ADMIN no debe perder su rol (y tampoco poder eliminarse luego)
+        roleSel.disabled = (role === 'ADMIN');
+
+        toggleRoleFields(role, 'edit');
+        renderSupervisorsOptions(editSupEl, supervisorId);
+        renderAnalystsOptions(editAnalystEl, viewerAnalystIds);
+        document.getElementById('edit_password').value = '';
+        const modal = new bootstrap.Modal(document.getElementById('editUserModal'));
+        modal.show();
+      };
+
+      window.adminDeleteUser = async function(id){
+        const btn = document.querySelector('button[data-id="'+id+'"][data-username]');
+        const role = btn ? btn.getAttribute('data-role') : null;
+        if(role === 'ADMIN'){
+          alert('El usuario ADMIN no se puede eliminar.');
+          return;
+        }
+        if(!confirm('Eliminar usuario #' + id + '?')) return;
+        try{ await apiDelete('/admin/users/' + id); loadUsers(); }catch(err){ alert('Error eliminando: ' + (err.message||String(err))); }
+      };
+
+      window.submitEditForm = async function(e){
+        if(e) e.preventDefault();
+        const id = document.getElementById('edit_id').value;
+        const username = document.getElementById('edit_username').value;
+        const name = document.getElementById('edit_name').value;
+        const role = document.getElementById('edit_role').value;
+        const password = document.getElementById('edit_password').value;
+        const supervisorId = (role === 'ANALYST') ? (editSupEl ? editSupEl.value : '') : null;
+        const selectedAnalystIds = (role === 'VIEWER' && editAnalystEl)
+          ? Array.from(editAnalystEl.selectedOptions || []).map(o => o.value).filter(Boolean)
+          : [];
+        const body = {};
+        if(username) body.username = username;
+        if(name) body.name = name;
+        if(role) body.role = role;
+        if(role === 'ANALYST') body.supervisorId = supervisorId;
+        if(role === 'VIEWER') body.analystIds = selectedAnalystIds;
+        if(password) body.password = password;
+        try{ await apiPut('/admin/users/' + id, body); loadUsers(); bootstrap.Modal.getInstance(document.getElementById('editUserModal')).hide(); }
+        catch(err){ alert('Error actualizando: ' + (err.message||String(err))); }
+        return false;
+      };
+
+      // Role change handlers
+      if(newRoleEl){
+        newRoleEl.addEventListener('change', () => {
+          toggleRoleFields(newRoleEl.value, 'new');
+          if(newRoleEl.value === 'ANALYST') renderSupervisorsOptions(newSupEl);
+          if(newRoleEl.value === 'VIEWER') renderAnalystsOptions(newAnalystEl);
+        });
+      }
+      if(editRoleEl){
+        editRoleEl.addEventListener('change', () => {
+          toggleRoleFields(editRoleEl.value, 'edit');
+          if(editRoleEl.value === 'ANALYST') renderSupervisorsOptions(editSupEl);
+          if(editRoleEl.value === 'VIEWER') renderAnalystsOptions(editAnalystEl);
+        });
+      }
+
+      // initial load
+      toggleRoleFields(newRoleEl ? newRoleEl.value : 'ADMIN', 'new');
+      Promise.all([loadSupervisors(), loadAnalysts()]).then(loadUsers);
+    });
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

@@ -1,0 +1,116 @@
+h1{margin:0 0 14px;font-size:20px}
+:root{--bg:#ffffff;--card:#ffffff;--accent:#2b7cff;--muted:#666;--sidebar-w:220px}
+*{box-sizing:border-box;font-family:'Poppins',Segoe UI,SegoeUI,Arial,sans-serif}
+body{margin:0;background:var(--bg);color:#111}
+.login-container{max-width:960px;margin:6vh auto;padding:28px;background:transparent;border-radius:8px}
+.card{border-radius:12px;box-shadow:0 10px 30px rgba(20,30,60,0.06)}
+.display-6{font-weight:600}
+h1{margin:0 0 14px;font-size:28px}
+h1{margin:0 0 14px;font-size:20px}
+label{display:block;margin-top:12px;font-size:13px;color:var(--muted)}
+input{width:100%;padding:10px 12px;margin-top:6px;border:1px solid #e3e6ee;border-radius:6px}
+button{margin-top:18px;padding:10px 14px;background:var(--accent);color:#fff;border:none;border-radius:6px;cursor:pointer}
+.notes{margin-top:12px;font-size:13px;color:var(--muted)}
+.module-container{max-width:1100px;margin:4vh auto;padding:28px;background:var(--card);border-radius:12px}
+.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.logout{background:#fff;border:1px solid #e9ecef;padding:8px 10px;border-radius:8px;cursor:pointer}
+.notes{color:#8a8f98}
+
+/* Sidebar layout for module pages */
+.module-wrapper {
+	display: flex;
+	gap: 24px;
+	padding: 24px;
+	/* leave space for the fixed sidebar on desktop */
+	padding-left: calc(var(--sidebar-w) + 48px);
+	min-height: 100vh;
+}
+.sidebar {
+	width: var(--sidebar-w);
+	background: #fff;
+	border: 1px solid #e6e9ee;
+	border-radius: 8px;
+	padding: 12px;
+	box-shadow: 0 6px 18px rgba(16,24,40,0.04);
+	position: fixed;
+	left: 24px;
+	top: 24px;
+	bottom: 24px;
+	overflow-y: auto;
+	z-index: 40;
+}
+.module-wrapper { align-items: flex-start; }
+.sidebar h5 { margin: 0 0 8px 0; font-size: 14px; }
+.sidebar ul { list-style: none; padding: 0; margin: 0; }
+.sidebar li { margin: 6px 0; }
+.sidebar a {
+	color: #0f172a; text-decoration: none; font-size: 14px; display: block; padding: 6px 8px; border-radius: 6px;
+}
+.sidebar a:hover { background: #f1f5f9; }
+.module-content { flex: 1; }
+
+@media (max-width: 992px) {
+	/* On small screens the sidebar becomes a collapsible block above content */
+	.module-wrapper { flex-direction: column; padding: 12px; padding-left: 12px; }
+	.sidebar { position: relative; left: auto; top: auto; bottom: auto; width: 100%; max-height: 0; overflow: hidden; transition: max-height .25s ease; }
+	.sidebar.open { max-height: 600px; }
+	.sidebar-toggle { display: inline-flex; margin-bottom: 8px; }
+}
+
+@media (min-width: 993px) {
+	/* For larger screens ensure module content doesn't overlap fixed sidebar */
+	.module-content { flex: 1; }
+}
+
+/* Tight login input/button alignment */
+.login-container .form-control {
+	height: 48px;
+	padding: 12px 12px;
+	border-radius: 6px;
+}
+.login-container .input-group {
+	display: flex;
+	/* Stretch children so borders and heights match exactly */
+	align-items: stretch;
+	gap: 0;
+}
+/* integrate the button into the input border using flex so there is no gap */
+.login-container .input-group .form-control {
+	height: 48px;
+	padding: 12px;
+	padding-right: 12px;
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+	border-right: 0;
+	flex: 1 1 auto;
+	box-sizing: border-box;
+}
+.login-container .input-group .btn {
+	/* remove any global top margin and let flexbox stretch it */
+	margin: 0;
+	align-self: stretch;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0 12px;
+	min-height: 48px;
+	border-left: 1px solid #e3e6ee;
+	border-top-left-radius: 0;
+	border-bottom-left-radius: 0;
+	border-radius: 0 6px 6px 0;
+	background: #fff;
+	box-sizing: border-box;
+}
+.login-container .input-group .btn i {
+	font-size: 1.05rem;
+	line-height: 1;
+	color: #475569;
+}
+
+/* Hover: change background slightly and tint the icon */
+.login-container .input-group .btn:hover {
+	background: #f8fafc;
+}
+.login-container .input-group .btn:hover i {
+	color: var(--accent);
+}

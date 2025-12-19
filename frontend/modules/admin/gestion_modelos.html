@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Gestión de modelos - Admin</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/global.css">
+</head>
+<body>
+  <div class="module-container">
+    <div class="module-wrapper">
+      <aside class="sidebar">
+        <h5>Gestion</h5>
+        <ul>
+           <li><a href="#" onclick="window.location.href='index.html'">Gestión de usuarios</a></li>
+           <li><a href="#">Gestión de modelos</a></li>
+           <li><a href="#" onclick="logout()">Cerrar sesión</a></li>
+        </ul>
+      </aside>
+      <div class="module-content">
+        <div class="topbar d-flex justify-content-between align-items-center">
+          <h2 class="m-0">Gestión de modelos</h2>
+        </div>
+        <div class="row gx-4">
+          <div class="col-12">
+            <div class="card p-3 mb-4">
+              <h5 class="mb-3">Asignar modelos a supervisores</h5>
+              <div id="modelAssignmentMsg" class="mb-2" aria-live="polite"></div>
+              <!-- Aquí irá la tabla de supervisores y el CRUD de asignación de modelos -->
+              <div id="supervisoresModelosCrud" class="overflow-auto" style="max-height:540px;">
+                <!-- Contenido dinámico con JS -->
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Edit Models Modal -->
+  <div class="modal fade" id="editSupervisorModelsModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form id="editSupervisorModelsForm">
+          <div class="modal-header">
+            <h5 class="modal-title" id="editSupervisorModelsTitle">Editar modelos</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+          </div>
+          <div class="modal-body">
+            <div id="editSupervisorModelsBody"></div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+            <button class="btn btn-primary" id="saveSupervisorModelsBtn" type="submit">Guardar</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/global.js"></script>
+  <script src="gestion_modelos.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>

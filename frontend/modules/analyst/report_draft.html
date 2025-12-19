@@ -1,0 +1,733 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Analyst - Editor de Informe</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/global.css">
+</head>
+<body>
+  <div class="module-container">
+    <div class="module-wrapper">
+      <aside class="sidebar">
+        <h5>Acciones</h5>
+        <ul>
+          <li>
+            <a href="#" onclick="toggleModelsMenu(); return false;">Gestión de modelos</a>
+            <ul id="modelsMenu" class="mt-1 ms-3" style="display:none;"></ul>
+          </li>
+          <li>
+            <a href="#" onclick="toggleReportsMenu(); return false;">Informes de Análisis</a>
+            <ul id="reportsMenu" class="mt-1 ms-3" style="display:block;">
+              <li><a href="/modules/analyst/my_reports.html">Mis Informes</a></li>
+            </ul>
+          </li>
+          <li><a href="/change_password.html">Cambiar contraseña</a></li>
+          <li><a href="#" onclick="logout()">Cerrar sesión</a></li>
+        </ul>
+      </aside>
+
+      <div class="module-content">
+        <div class="topbar d-flex justify-content-between align-items-center">
+          <div>
+            <h2 class="m-0" id="pageTitle">Editor de Informe</h2>
+            <div class="text-muted small" id="statusLine"></div>
+          </div>
+          <div class="d-flex gap-2">
+            <a class="btn btn-outline-secondary btn-sm" href="/modules/analyst/my_reports.html">Volver</a>
+            <button id="btnNewReport" type="button" class="btn btn-outline-secondary btn-sm" style="display:none;">Crear nuevo informe</button>
+            <button id="btnSave" type="button" class="btn btn-outline-primary btn-sm">Guardar</button>
+            <button id="btnSubmit" type="button" class="btn btn-primary btn-sm">Enviar a revisión</button>
+          </div>
+        </div>
+
+        <div id="loading" class="text-muted">Cargando...</div>
+
+        <div id="main" style="display:none;">
+          <div id="imageNavRow" class="d-flex align-items-center justify-content-between gap-2 mb-3" style="display:none;">
+            <button id="imgPrevBtn" type="button" class="btn btn-outline-secondary btn-sm">Anterior</button>
+            <div class="text-center">
+              <div id="imgCounter" class="text-muted small">0 / 0</div>
+              <div id="imgContext" class="text-muted small"></div>
+            </div>
+            <button id="imgNextBtn" type="button" class="btn btn-outline-secondary btn-sm">Siguiente</button>
+          </div>
+
+          <div id="observationsCard" class="card p-3 mb-3" style="display:none;">
+            <h6 class="m-0">Observación del supervisor</h6>
+            <div class="text-muted small" id="observedAt"></div>
+            <div class="mt-2" id="observationText"></div>
+          </div>
+
+          <div class="card overflow-hidden">
+            <div class="card-body">
+              <h6 class="m-0">Imagen</h6>
+            </div>
+            <img id="reportImage" src="" alt="" class="w-100" style="height:auto; max-height:980px; object-fit:contain; display:block;" />
+          </div>
+
+          <div class="card mt-3">
+            <div class="card-body">
+              <h6 class="m-0">Conclusiones</h6>
+
+              <div id="richTextToolbar" class="mt-3" style="display:none;">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Historial">
+                    <button id="fmtUndo" type="button" class="btn btn-outline-secondary">Deshacer</button>
+                    <button id="fmtRedo" type="button" class="btn btn-outline-secondary">Rehacer</button>
+                  </div>
+
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Estilos">
+                    <button id="fmtBold" type="button" class="btn btn-outline-secondary"><strong>B</strong></button>
+                    <button id="fmtItalic" type="button" class="btn btn-outline-secondary"><em>I</em></button>
+                    <button id="fmtUnderline" type="button" class="btn btn-outline-secondary"><span style="text-decoration:underline;">U</span></button>
+                    <button id="fmtStrike" type="button" class="btn btn-outline-secondary"><span style="text-decoration:line-through;">S</span></button>
+                  </div>
+
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Sub y super">
+                    <button id="fmtSub" type="button" class="btn btn-outline-secondary">x<sub>2</sub></button>
+                    <button id="fmtSuper" type="button" class="btn btn-outline-secondary">x<sup>2</sup></button>
+                  </div>
+
+                  <select id="fmtBlock" class="form-select form-select-sm" style="width:auto;">
+                    <option value="" selected>Formato</option>
+                    <option value="p">Párrafo</option>
+                    <option value="h1">Título 1</option>
+                    <option value="h2">Título 2</option>
+                    <option value="h3">Título 3</option>
+                    <option value="blockquote">Cita</option>
+                    <option value="pre">Código</option>
+                  </select>
+
+                  <select id="fmtFont" class="form-select form-select-sm" style="width:auto;">
+                    <option value="" selected>Fuente</option>
+                    <option value="Arial">Arial</option>
+                    <option value="Georgia">Georgia</option>
+                    <option value="Times New Roman">Times New Roman</option>
+                    <option value="Courier New">Courier New</option>
+                    <option value="Poppins">Poppins</option>
+                  </select>
+
+                  <select id="fmtSize" class="form-select form-select-sm" style="width:auto;">
+                    <option value="" selected>Tamaño</option>
+                    <option value="2">Pequeño</option>
+                    <option value="3">Normal</option>
+                    <option value="4">Grande</option>
+                    <option value="5">Muy grande</option>
+                    <option value="6">Enorme</option>
+                    <option value="7">Gigante</option>
+                  </select>
+
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Alineación">
+                    <button id="fmtAlignLeft" type="button" class="btn btn-outline-secondary">Izq</button>
+                    <button id="fmtAlignCenter" type="button" class="btn btn-outline-secondary">Cen</button>
+                    <button id="fmtAlignRight" type="button" class="btn btn-outline-secondary">Der</button>
+                    <button id="fmtAlignJustify" type="button" class="btn btn-outline-secondary">Just</button>
+                  </div>
+
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Listas e indentación">
+                    <button id="fmtBullets" type="button" class="btn btn-outline-secondary">• Lista</button>
+                    <button id="fmtNumbers" type="button" class="btn btn-outline-secondary">1. Lista</button>
+                    <button id="fmtOutdent" type="button" class="btn btn-outline-secondary">- Sangría</button>
+                    <button id="fmtIndent" type="button" class="btn btn-outline-secondary">+ Sangría</button>
+                  </div>
+
+                  <button id="fmtClear" type="button" class="btn btn-outline-secondary btn-sm">Limpiar formato</button>
+                </div>
+              </div>
+
+              <div id="conclusions" class="form-control js-note-editor mt-3" contenteditable="true" style="min-height:220px;"></div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/global.js"></script>
+  <script>
+    if(!requireAuth('ANALYST')){/* redirect handled */}
+    else {
+      const LS_MODELS_OPEN = 'fraudops_analyst_modelsMenuOpen';
+      const LS_REPORTS_OPEN = 'fraudops_analyst_reportsMenuOpen';
+      const LS_NAV_TARGET = 'fraudops_analyst_nav_target';
+
+      function readBool(key, defaultVal){
+        const v = localStorage.getItem(key);
+        if(v === null || v === undefined) return defaultVal;
+        return v === '1' || v === 'true';
+      }
+
+      function writeBool(key, val){
+        localStorage.setItem(key, val ? '1' : '0');
+      }
+
+      function escapeHtml(str){
+        return String(str).replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      }
+
+      let modelsMenuOpen = readBool(LS_MODELS_OPEN, false);
+      window.toggleModelsMenu = function(){
+        modelsMenuOpen = !modelsMenuOpen;
+        writeBool(LS_MODELS_OPEN, modelsMenuOpen);
+        const menu = document.getElementById('modelsMenu');
+        if(menu) menu.style.display = modelsMenuOpen ? 'block' : 'none';
+      };
+
+      async function loadModels(){
+        const menu = document.getElementById('modelsMenu');
+        if(menu) menu.innerHTML = '<li><span class="text-muted small">Cargando modelos...</span></li>';
+        try{
+          const data = await apiGet('/analyst/models');
+          const keys = (data && data.modelKeys) ? data.modelKeys : [];
+          const catalog = (data && data.modelCatalog) ? data.modelCatalog : [];
+          const labelMap = new Map((catalog||[]).map(m => [m.key, m.label]));
+          if(!menu) return;
+          if(keys.length === 0){
+            menu.innerHTML = '<li><span class="text-muted small">No tienes modelos autorizados.</span></li>';
+            menu.style.display = modelsMenuOpen ? 'block' : 'none';
+            return;
+          }
+
+          const items = [];
+          items.push('<li><a href="#" onclick="window.navToAllModels && window.navToAllModels(); return false;">Todos los modelos</a></li>');
+          items.push(keys.map(k => {
+            const label = labelMap.get(k) || k;
+            return `<li><a href="#" onclick='return window.navToModel && window.navToModel(${JSON.stringify(k)}, ${JSON.stringify(label)})'>${escapeHtml(label)}</a></li>`;
+          }).join(''));
+          menu.innerHTML = items.join('');
+          menu.style.display = modelsMenuOpen ? 'block' : 'none';
+        }catch(e){
+          if(menu){
+            menu.innerHTML = '<li><span class="text-danger small">Error cargando modelos.</span></li>';
+            menu.style.display = modelsMenuOpen ? 'block' : 'none';
+          }
+        }
+      }
+
+      window.navToAllModels = function(){
+        try{ localStorage.setItem(LS_NAV_TARGET, JSON.stringify({ type: 'all' })); }catch(_e){}
+        window.location.href = '/modules/analyst/index.html';
+        return false;
+      };
+
+      window.navToModel = function(modelKey, modelLabel){
+        try{ localStorage.setItem(LS_NAV_TARGET, JSON.stringify({ type: 'model', key: modelKey, label: modelLabel })); }catch(_e){}
+        window.location.href = '/modules/analyst/index.html';
+        return false;
+      };
+
+      let reportsMenuOpen = true;
+      window.toggleReportsMenu = function(){
+        reportsMenuOpen = !reportsMenuOpen;
+        writeBool(LS_REPORTS_OPEN, reportsMenuOpen);
+        const menu = document.getElementById('reportsMenu');
+        if(menu) menu.style.display = reportsMenuOpen ? 'block' : 'none';
+      };
+
+      writeBool(LS_REPORTS_OPEN, reportsMenuOpen);
+      loadModels();
+
+      const params = new URLSearchParams(window.location.search);
+      const reportId = params.get('id');
+      const imageUrlParam = params.get('image_url');
+
+      let currentReport = null;
+      let reportImages = [];
+      let currentImageIndex = 0;
+      const unsavedByKey = new Map();
+      const dirtyKeys = new Set();
+
+      function currentImageKey(){
+        const img = reportImages[currentImageIndex] || null;
+        return img ? imageKey(img) : '';
+      }
+
+      function imageUrlFromModelTypeAndRef(modelType, imageRef){
+        const mt = String(modelType || '').toUpperCase().trim();
+        const ref = String(imageRef || '').trim();
+        if(!mt || !ref) return '';
+        let folder = '';
+        if(mt === 'DECISION_TREE') folder = 'ArbolesDecision';
+        else if(mt === 'NN') folder = 'REDES NEURONALES';
+        else if(mt === 'RF') folder = 'RandomForest';
+        else if(mt === 'XGBOOST') folder = 'XGBOOST';
+        if(!folder) return '';
+        return '/Images/' + encodeURIComponent(folder) + '/' + encodeURIComponent(ref);
+      }
+
+      function modelTypeFromFolder(folder){
+        const f = String(folder || '').trim();
+        if(f === 'ArbolesDecision') return 'DECISION_TREE';
+        if(f === 'REDES NEURONALES') return 'NN';
+        if(f === 'RandomForest') return 'RF';
+        if(f === 'XGBOOST') return 'XGBOOST';
+        return null;
+      }
+
+      function labelFromModelTypeLocal(modelType){
+        const mt = String(modelType || '').toUpperCase().trim();
+        if(mt === 'DECISION_TREE') return 'Árboles de Decisión';
+        if(mt === 'NN') return 'Redes Neuronales';
+        if(mt === 'RF') return 'Random Forest';
+        if(mt === 'XGBOOST') return 'XGBoost';
+        return mt;
+      }
+
+      function parseContextFromImageUrl(url){
+        let raw = String(url || '');
+        if(!raw) return null;
+        try{
+          // If absolute URL, only use pathname.
+          if(/^https?:\/\//i.test(raw)){
+            raw = new URL(raw).pathname;
+          }
+          // Expected: /Images/<folder>/<filename>
+          const parts = raw.split('/').filter(Boolean);
+          const ix = parts.findIndex(p => String(p).toLowerCase() === 'images');
+          if(ix < 0 || parts.length < ix + 3) return null;
+          const folder = parts[ix + 1];
+          const file = parts.slice(ix + 2).join('/');
+          const modelType = modelTypeFromFolder(decodeURIComponent(folder));
+          const imageRef = decodeURIComponent(file);
+          if(!modelType || !imageRef) return null;
+          return { model_type: modelType, image_ref: imageRef };
+        }catch(_e){
+          return null;
+        }
+      }
+
+      function imageKey(img){
+        if(!img) return '';
+        return String(img.model_type || '') + '|' + String(img.image_ref || '');
+      }
+
+      function cacheEditorToUnsaved(){
+        const editor = document.getElementById('conclusions');
+        if(!editor) return;
+        const img = reportImages[currentImageIndex] || null;
+        if(!img) return;
+        const k = imageKey(img);
+        if(!k) return;
+
+        // Only cache if the user actually edited this image.
+        if(!dirtyKeys.has(k)) return;
+
+        const html = sanitizeRichTextHtml(editor.innerHTML || '');
+        const fromDb = img.analyst_conclusion ? sanitizeRichTextHtml(String(img.analyst_conclusion)) : '';
+        if(html === fromDb){
+          // Edited back to original; treat as clean.
+          unsavedByKey.delete(k);
+          dirtyKeys.delete(k);
+          return;
+        }
+
+        unsavedByKey.set(k, html);
+      }
+
+      function setCurrentImageIndex(nextIndex){
+        if(!reportImages.length) return;
+        const bounded = Math.max(0, Math.min(reportImages.length - 1, Number(nextIndex) || 0));
+        if(bounded === currentImageIndex) return;
+        cacheEditorToUnsaved();
+        currentImageIndex = bounded;
+        render();
+      }
+
+      function setActiveEditor(el){
+        if(el) window.__activeEditor = el;
+      }
+
+      function getActiveEditor(){
+        const el = window.__activeEditor || document.activeElement;
+        if(el && el.classList && el.classList.contains('js-note-editor')) return el;
+        return document.getElementById('conclusions');
+      }
+
+      function applyFormat(cmd, value){
+        const editor = getActiveEditor();
+        if(!editor) return;
+        editor.focus();
+        try{ document.execCommand(cmd, false, value); }catch(_e){}
+      }
+
+      function sanitizeRichTextHtml(html){
+        try{
+          const doc = new DOMParser().parseFromString(String(html || ''), 'text/html');
+          const allowedTags = new Set([
+            'B','STRONG','I','EM','U','S','DEL','SUB','SUP',
+            'SPAN','DIV','P','BR',
+            'UL','OL','LI',
+            'BLOCKQUOTE','PRE','CODE',
+            'FONT'
+          ]);
+          const allowedAttrs = new Set(['style','face','size','color']);
+
+          const walker = doc.createTreeWalker(doc.body, NodeFilter.SHOW_ELEMENT, null);
+          const toRemove = [];
+          while(walker.nextNode()){
+            const el = walker.currentNode;
+            const tag = (el && el.tagName) ? el.tagName.toUpperCase() : '';
+            if(!allowedTags.has(tag)){
+              toRemove.push(el);
+              continue;
+            }
+            const attrs = Array.from(el.attributes || []);
+            for(const a of attrs){
+              const name = String(a.name || '').toLowerCase();
+              if(!allowedAttrs.has(name)) el.removeAttribute(a.name);
+            }
+          }
+
+          for(const el of toRemove){
+            if(!el || !el.parentNode) continue;
+            const text = doc.createTextNode(el.textContent || '');
+            el.parentNode.replaceChild(text, el);
+          }
+
+          const media = doc.body.querySelectorAll('img,video,audio,object,embed,iframe,svg,canvas,source,track,form,input,button,textarea,select');
+          media.forEach(n => n.remove());
+
+          return doc.body.innerHTML;
+        }catch(_e){
+          return '';
+        }
+      }
+
+      function stripToText(html){
+        return String(html || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+      }
+
+      function enforceTextOnlyOnEditor(editor){
+        if(!editor || editor.dataset.boundTextOnly) return;
+        editor.dataset.boundTextOnly = '1';
+
+        editor.addEventListener('focus', () => setActiveEditor(editor));
+        editor.addEventListener('click', () => setActiveEditor(editor));
+
+        editor.addEventListener('paste', (ev) => {
+          try{
+            ev.preventDefault();
+            const text = (ev.clipboardData && ev.clipboardData.getData) ? ev.clipboardData.getData('text/plain') : '';
+            applyFormat('insertText', text || '');
+          }catch(_e){}
+        });
+
+        editor.addEventListener('input', () => {
+          const k = currentImageKey();
+          if(k) dirtyKeys.add(k);
+        });
+
+        editor.addEventListener('drop', (ev) => { try{ ev.preventDefault(); }catch(_e){} });
+        editor.addEventListener('dragover', (ev) => { try{ ev.preventDefault(); }catch(_e){} });
+      }
+
+      function bindToolbarOnce(){
+        const editor = document.getElementById('conclusions');
+        if(editor){
+          enforceTextOnlyOnEditor(editor);
+        }
+
+        const undoBtn = document.getElementById('fmtUndo');
+        const redoBtn = document.getElementById('fmtRedo');
+        const b = document.getElementById('fmtBold');
+        const i = document.getElementById('fmtItalic');
+        const u = document.getElementById('fmtUnderline');
+        const s = document.getElementById('fmtStrike');
+        const sub = document.getElementById('fmtSub');
+        const sup = document.getElementById('fmtSuper');
+        const clearBtn = document.getElementById('fmtClear');
+        const blockSel = document.getElementById('fmtBlock');
+        const fontSel = document.getElementById('fmtFont');
+        const sizeSel = document.getElementById('fmtSize');
+        const alignLeft = document.getElementById('fmtAlignLeft');
+        const alignCenter = document.getElementById('fmtAlignCenter');
+        const alignRight = document.getElementById('fmtAlignRight');
+        const alignJustify = document.getElementById('fmtAlignJustify');
+        const bullets = document.getElementById('fmtBullets');
+        const numbers = document.getElementById('fmtNumbers');
+        const indentBtn = document.getElementById('fmtIndent');
+        const outdentBtn = document.getElementById('fmtOutdent');
+
+        if(undoBtn) undoBtn.addEventListener('click', () => applyFormat('undo'));
+        if(redoBtn) redoBtn.addEventListener('click', () => applyFormat('redo'));
+        if(b) b.addEventListener('click', () => applyFormat('bold'));
+        if(i) i.addEventListener('click', () => applyFormat('italic'));
+        if(u) u.addEventListener('click', () => applyFormat('underline'));
+        if(s) s.addEventListener('click', () => applyFormat('strikeThrough'));
+        if(sub) sub.addEventListener('click', () => applyFormat('subscript'));
+        if(sup) sup.addEventListener('click', () => applyFormat('superscript'));
+        if(clearBtn) clearBtn.addEventListener('click', () => applyFormat('removeFormat'));
+
+        if(blockSel){
+          blockSel.addEventListener('change', () => {
+            const v = blockSel.value;
+            if(!v) return;
+            const tag = String(v).toUpperCase();
+            applyFormat('formatBlock', `<${tag}>`);
+            blockSel.value = '';
+          });
+        }
+        if(fontSel){
+          fontSel.addEventListener('change', () => {
+            const v = fontSel.value;
+            if(v) applyFormat('fontName', v);
+            fontSel.value = '';
+          });
+        }
+        if(sizeSel){
+          sizeSel.addEventListener('change', () => {
+            const v = sizeSel.value;
+            if(v) applyFormat('fontSize', v);
+            sizeSel.value = '';
+          });
+        }
+
+        if(alignLeft) alignLeft.addEventListener('click', () => applyFormat('justifyLeft'));
+        if(alignCenter) alignCenter.addEventListener('click', () => applyFormat('justifyCenter'));
+        if(alignRight) alignRight.addEventListener('click', () => applyFormat('justifyRight'));
+        if(alignJustify) alignJustify.addEventListener('click', () => applyFormat('justifyFull'));
+
+        if(bullets) bullets.addEventListener('click', () => applyFormat('insertUnorderedList'));
+        if(numbers) numbers.addEventListener('click', () => applyFormat('insertOrderedList'));
+        if(indentBtn) indentBtn.addEventListener('click', () => applyFormat('indent'));
+        if(outdentBtn) outdentBtn.addEventListener('click', () => applyFormat('outdent'));
+      }
+
+      function render(){
+        const loading = document.getElementById('loading');
+        const main = document.getElementById('main');
+        if(loading) loading.style.display = 'none';
+        if(main) main.style.display = 'block';
+
+        const rep = currentReport;
+        const id = rep.id;
+        const status = String(rep.status || '');
+        const version = (typeof rep.report_version === 'number' && rep.report_version > 0) ? rep.report_version : 1;
+
+        document.getElementById('pageTitle').textContent = 'Informe #' + id + ' (v' + version + ')';
+        document.getElementById('statusLine').textContent = 'Estado: ' + status;
+
+        const navRow = document.getElementById('imageNavRow');
+        const prevBtn = document.getElementById('imgPrevBtn');
+        const nextBtn = document.getElementById('imgNextBtn');
+        const counter = document.getElementById('imgCounter');
+        const ctx = document.getElementById('imgContext');
+
+        const hasImages = Array.isArray(reportImages) && reportImages.length > 0;
+        if(navRow) navRow.style.display = hasImages ? 'flex' : 'none';
+        if(counter) counter.textContent = hasImages ? `${currentImageIndex + 1} / ${reportImages.length}` : '';
+
+        const currentImg = hasImages ? (reportImages[currentImageIndex] || null) : null;
+        if(ctx){
+          if(currentImg){
+            const label = currentImg.model_label || currentImg.model_type || '';
+            const imgRef = currentImg.image_ref || '';
+            ctx.textContent = `Modelo: ${label} | Imagen: ${imgRef}`;
+          } else {
+            ctx.textContent = '';
+          }
+        }
+
+        if(prevBtn) prevBtn.disabled = !hasImages || currentImageIndex <= 0;
+        if(nextBtn) nextBtn.disabled = !hasImages || currentImageIndex >= (reportImages.length - 1);
+
+        const img = document.getElementById('reportImage');
+        if(img){
+          const computed = currentImg ? imageUrlFromModelTypeAndRef(currentImg.model_type, currentImg.image_ref) : '';
+          const src = (currentImg && currentImg.image_url) ? currentImg.image_url : (computed || (rep.image_url || ''));
+          img.src = src;
+          img.alt = 'Informe ' + id;
+        }
+
+        const obsCard = document.getElementById('observationsCard');
+        const obsText = document.getElementById('observationText');
+        const obsAt = document.getElementById('observedAt');
+        if(status === 'OBSERVED' && rep.supervisor_observation){
+          if(obsCard) obsCard.style.display = 'block';
+          if(obsText) obsText.textContent = String(rep.supervisor_observation);
+          if(obsAt) obsAt.textContent = rep.observed_at ? ('Fecha: ' + String(rep.observed_at)) : '';
+        } else {
+          if(obsCard) obsCard.style.display = 'none';
+        }
+
+        const editor = document.getElementById('conclusions');
+        if(editor){
+          if(currentImg){
+            const k = imageKey(currentImg);
+            const local = unsavedByKey.has(k) ? String(unsavedByKey.get(k) || '') : null;
+            const fromDb = currentImg.analyst_conclusion ? String(currentImg.analyst_conclusion) : '';
+            editor.innerHTML = sanitizeRichTextHtml(local !== null ? local : fromDb);
+
+            // Keep dirty state consistent with what's shown.
+            if(local !== null) dirtyKeys.add(k);
+            else dirtyKeys.delete(k);
+          } else {
+            editor.innerHTML = rep.conclusions_html ? sanitizeRichTextHtml(rep.conclusions_html) : '';
+          }
+        }
+
+        const canEdit = (status === 'DRAFT' || status === 'OBSERVED');
+        const toolbar = document.getElementById('richTextToolbar');
+        if(toolbar) toolbar.style.display = canEdit ? 'block' : 'none';
+        if(editor){
+          editor.contentEditable = canEdit ? 'true' : 'false';
+          editor.classList.toggle('bg-light', !canEdit);
+        }
+
+        const btnSave = document.getElementById('btnSave');
+        const btnSubmit = document.getElementById('btnSubmit');
+        if(btnSave) btnSave.disabled = !canEdit;
+        if(btnSubmit) btnSubmit.disabled = !canEdit;
+
+        const btnNewReport = document.getElementById('btnNewReport');
+        if(btnNewReport){
+          btnNewReport.style.display = (status === 'APPROVED') ? 'inline-block' : 'none';
+          btnNewReport.disabled = false;
+        }
+      }
+
+      async function loadReport(){
+        bindToolbarOnce();
+        if(!reportId){
+          if(!imageUrlParam){
+            document.getElementById('loading').innerHTML = '<div class="text-danger">Falta el parámetro id del reporte.</div>';
+            return;
+          }
+
+          // Create a draft for this image, then redirect to the canonical URL with id.
+          try{
+            const created = await apiPost('/analyst/reports', {
+              imageUrl: String(imageUrlParam),
+              conclusionsHtml: ''
+            });
+            const newId = created && created.report ? created.report.id : null;
+            if(!newId) throw new Error('No id');
+            window.location.replace('/modules/analyst/report_draft.html?id=' + encodeURIComponent(newId));
+            return;
+          }catch(e){
+            document.getElementById('loading').innerHTML = '<div class="text-danger">No se pudo crear el draft.</div>';
+            return;
+          }
+        }
+        try{
+          const data = await apiGet('/analyst/reports/' + encodeURIComponent(reportId));
+          currentReport = data.report;
+
+          // Load per-image conclusions for this report (new workflow)
+          try{
+            const imgs = await apiGet('/analyst/reports/' + encodeURIComponent(reportId) + '/images');
+            const raw = (imgs && imgs.images) ? imgs.images : [];
+            // Only show images that have a non-empty conclusion, plus the context image of the report.
+            reportImages = (raw || []).filter(r => stripToText(r && r.analyst_conclusion ? String(r.analyst_conclusion) : '').length > 0);
+          }catch(_e){
+            reportImages = [];
+          }
+
+          // Choose initial image index based on report.image_url when possible
+          currentImageIndex = 0;
+          if(currentReport && currentReport.image_url && reportImages.length){
+            const ix = reportImages.findIndex(r => String(r.image_url || '') === String(currentReport.image_url || ''));
+            if(ix >= 0) currentImageIndex = ix;
+          }
+
+          render();
+        }catch(e){
+          document.getElementById('loading').innerHTML = '<div class="text-danger">No se pudo cargar el reporte.</div>';
+        }
+      }
+
+      async function save(){
+        if(!currentReport) return;
+        const id = currentReport.id;
+        const status = String(currentReport.status || '');
+        const canEdit = (status === 'DRAFT' || status === 'OBSERVED');
+        if(!canEdit) return;
+
+        const currentImg = reportImages[currentImageIndex] || null;
+        const editor = document.getElementById('conclusions');
+        const analystConclusionHtml = sanitizeRichTextHtml(editor ? editor.innerHTML : '');
+
+        // Always cache current editor state so Guardar persists what the user is seeing.
+        // This is especially important when navigating across images; users expect Guardar
+        // to persist all pending edits, not only the currently displayed image.
+        try{ cacheEditorToUnsaved(); }catch(_e){}
+
+        try{
+          if(currentImg){
+            // Per-image workflow: persist all pending conclusions (including current image).
+            await flushUnsaved();
+            unsavedByKey.clear();
+            const imgs = await apiGet('/analyst/reports/' + encodeURIComponent(id) + '/images');
+            reportImages = (imgs && imgs.images) ? imgs.images : reportImages;
+          } else {
+            // Legacy single-image workflow: persist at report-level.
+            const data = await apiPut('/analyst/reports/' + encodeURIComponent(id), { conclusionsHtml: analystConclusionHtml });
+            currentReport = data.report;
+          }
+          render();
+        }catch(e){
+          alert('No se pudo guardar.');
+        }
+      }
+
+      async function flushUnsaved(){
+        if(!currentReport) return;
+        const id = currentReport.id;
+        if(!reportImages.length) return;
+        for(const [k, html] of unsavedByKey.entries()){
+          const parts = String(k).split('|');
+          const modelType = parts[0] || '';
+          const imageRef = parts.slice(1).join('|');
+          if(!modelType || !imageRef) continue;
+          await apiPut('/analyst/reports/' + encodeURIComponent(id) + '/images', {
+            modelType,
+            imageRef,
+            analystConclusionHtml: sanitizeRichTextHtml(html)
+          });
+        }
+      }
+
+      async function submit(){
+        if(!currentReport) return;
+        const id = currentReport.id;
+        try{
+          // Ensure latest in-editor content is persisted before submit
+          cacheEditorToUnsaved();
+          try{ await flushUnsaved(); }catch(_e){}
+          await apiPost('/analyst/reports/' + encodeURIComponent(id) + '/submit', {});
+          await loadReport();
+        }catch(e){
+          alert('No se pudo enviar a revisión.');
+        }
+      }
+
+      async function createNewVersion(){
+        if(!currentReport) return;
+        const st = String(currentReport.status || '');
+        if(st !== 'APPROVED') return;
+        try{
+          const created = await apiPost('/analyst/reports', { parentReportId: currentReport.id, conclusionsHtml: '' });
+          const newId = created && created.report ? created.report.id : null;
+          if(!newId) throw new Error('No id');
+          window.location.href = '/modules/analyst/report_draft.html?id=' + encodeURIComponent(newId);
+        }catch(_e){
+          alert('No se pudo crear el nuevo informe.');
+        }
+      }
+
+      document.getElementById('btnSave')?.addEventListener('click', save);
+      document.getElementById('btnSubmit')?.addEventListener('click', submit);
+      document.getElementById('btnNewReport')?.addEventListener('click', createNewVersion);
+
+      document.getElementById('imgPrevBtn')?.addEventListener('click', () => setCurrentImageIndex(currentImageIndex - 1));
+      document.getElementById('imgNextBtn')?.addEventListener('click', () => setCurrentImageIndex(currentImageIndex + 1));
+
+      loadReport();
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Supervisor - Revisión de Informe</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/css/global.css">
+</head>
+<body>
+  <div class="module-container">
+    <div class="module-wrapper">
+      <aside class="sidebar">
+        <h5>Acciones</h5>
+        <ul>
+          <li>
+            <a href="#" onclick="toggleReportsMenu(); return false;">Informes de Análisis</a>
+            <ul id="reportsMenu" class="mt-1 ms-3" style="display:block;">
+              <li><a href="/modules/supervisor/reports_to_review.html">Informes por Revisar</a></li>
+              <li><a href="/modules/supervisor/reports_approved.html">Informes Aprobados</a></li>
+              <li><a href="/modules/viewer/view_reports.html">Ver Reportes</a></li>
+            </ul>
+          </li>
+          <li>
+            <a href="#" onclick="toggleImplementationMenu(); return false;">Implementación de modelos</a>
+            <ul id="implementationMenu" class="mt-1 ms-3" style="display:none;"></ul>
+          </li>
+          <li>
+            <a href="#" onclick="toggleModelsMenu(); return false;">Gestión de modelos</a>
+            <ul id="modelsMenu" class="mt-1 ms-3" style="display:none;"></ul>
+          </li>
+          <li><a href="/change_password.html">Cambiar contraseña</a></li>
+          <li><a href="#" onclick="logout()">Cerrar sesión</a></li>
+        </ul>
+      </aside>
+
+      <div class="module-content">
+        <div class="topbar d-flex justify-content-between align-items-center">
+          <div>
+            <h2 class="m-0" id="title">Revisión de Informe</h2>
+            <div class="text-muted small" id="subtitle"></div>
+          </div>
+          <div class="d-flex gap-2">
+            <a class="btn btn-outline-secondary btn-sm" href="/modules/supervisor/reports_to_review.html">Volver</a>
+          </div>
+        </div>
+
+        <div id="loading" class="text-muted">Cargando...</div>
+
+        <div id="main" style="display:none;">
+          <div class="card p-3 mb-3">
+            <div class="d-flex flex-wrap align-items-start justify-content-between gap-2">
+              <div>
+                <div class="text-muted small" id="metaLine"></div>
+                <div class="mt-1" id="statusBadge"></div>
+              </div>
+              <div class="d-flex gap-2">
+                <button id="btnApprove" type="button" class="btn btn-success btn-sm">Approve Report</button>
+                <button id="btnAddObs" type="button" class="btn btn-primary btn-sm">Add Observation</button>
+              </div>
+            </div>
+
+            <div id="obsComposer" class="mt-3" style="display:none;">
+              <label class="form-label m-0">Observación (obligatoria)</label>
+              <textarea id="obsText" class="form-control" rows="3" placeholder="Escribe la observación..."></textarea>
+              <div class="d-flex gap-2 mt-2">
+                <button id="btnSubmitObs" type="button" class="btn btn-primary btn-sm">Enviar observación</button>
+                <button id="btnCancelObs" type="button" class="btn btn-outline-secondary btn-sm">Cancelar</button>
+              </div>
+            </div>
+
+            <div id="lockedHint" class="alert alert-info py-2 px-3 mt-3" style="display:none;"></div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-12 col-lg-3">
+              <div class="card">
+                <div class="card-body">
+                  <h6 class="m-0">Imágenes / Modelos</h6>
+                  <div class="text-muted small mt-1">Selecciona una imagen para ver su conclusión.</div>
+                  <div class="list-group mt-3" id="imagesList"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="col-12 col-lg-9">
+              <div class="card overflow-hidden">
+                <div class="card-body">
+                  <h6 class="m-0" id="imageTitle">Imagen</h6>
+                </div>
+                <img id="imageEl" src="" alt="" class="w-100" style="height:auto; max-height:980px; object-fit:contain; display:block;" />
+              </div>
+
+              <div class="card mt-3">
+                <div class="card-body">
+                  <h6 class="m-0">Conclusiones del analista</h6>
+                  <div id="analystConclusion" class="form-control mt-3" style="min-height:180px; background:#f8f9fa;"></div>
+                </div>
+              </div>
+
+              <div class="card mt-3">
+                <div class="card-body">
+                  <h6 class="m-0">Observaciones del supervisor</h6>
+                  <div class="text-muted small mt-1">Historial (cronológico).</div>
+                  <div id="obsList" class="mt-3"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/js/global.js"></script>
+  <script>
+    if(!requireAuth('SUPERVISOR')){/* redirect handled */}
+    else {
+      function escapeHtml(str){
+        return String(str)
+          .replace(/&/g,'&amp;')
+          .replace(/"/g,'&quot;')
+          .replace(/'/g,"&#39;")
+          .replace(/</g,'&lt;')
+          .replace(/>/g,'&gt;');
+      }
+
+      // Minimal sanitizer: remove scripts/handlers, keep basic formatting tags.
+      function sanitizeHtml(html){
+        try{
+          const input = String(html || '');
+          const doc = document.implementation.createHTMLDocument('x');
+          doc.body.innerHTML = input;
+
+        const allowedTags = new Set(['P','BR','B','STRONG','I','EM','U','S','SUB','SUP','UL','OL','LI','BLOCKQUOTE','PRE','CODE','H1','H2','H3','SPAN','DIV']);
+        const allowedAttrs = {
+          'SPAN': new Set(['style']),
+          'DIV': new Set(['style']),
+          'P': new Set(['style']),
+          'PRE': new Set(['style']),
+          'CODE': new Set(['style']),
+          'H1': new Set(['style']),
+          'H2': new Set(['style']),
+          'H3': new Set(['style'])
+        };
+
+        function cleanNode(node){
+          if(node.nodeType === 1){
+            const tag = node.tagName;
+            if(tag === 'SCRIPT' || tag === 'IFRAME' || tag === 'OBJECT' || tag === 'EMBED'){
+              node.remove();
+              return;
+            }
+            if(!allowedTags.has(tag)){
+              const parent = node.parentNode;
+              while(node.firstChild) parent.insertBefore(node.firstChild, node);
+              node.remove();
+              return;
+            }
+
+            // Remove event handlers and unknown attrs
+            const keep = allowedAttrs[tag] || new Set();
+            for(const attr of Array.from(node.attributes || [])){
+              const name = String(attr.name || '').toLowerCase();
+              if(name.startsWith('on')){ node.removeAttribute(attr.name); continue; }
+              if(name === 'style'){
+                if(!keep.has('style')) {
+                  node.removeAttribute('style');
+                } else {
+                  // Avoid invisible text: strip color/background declarations.
+                  const raw = String(node.getAttribute('style') || '');
+                  const cleaned = raw
+                    .replace(/(^|;)\s*color\s*:[^;]*/gi, '')
+                    .replace(/(^|;)\s*background-color\s*:[^;]*/gi, '')
+                    .replace(/(^|;)\s*background\s*:[^;]*/gi, '')
+                    .replace(/^\s*;\s*/,'')
+                    .trim();
+                  if(cleaned) node.setAttribute('style', cleaned);
+                  else node.removeAttribute('style');
+                }
+                continue;
+              }
+              // no other attrs allowed
+              node.removeAttribute(attr.name);
+            }
+          }
+          for(const child of Array.from(node.childNodes || [])) cleanNode(child);
+        }
+
+          cleanNode(doc.body);
+          return doc.body.innerHTML;
+        }catch(_e){
+          return '';
+        }
+      }
+
+      function htmlToVisibleText(html){
+        try{
+          const doc = document.implementation.createHTMLDocument('t');
+          doc.body.innerHTML = String(html || '');
+          const txt = (doc.body.textContent || '').replace(/\u00a0/g,' ');
+          return txt.replace(/\s+/g,' ').trim();
+        }catch(_e){
+          return String(html || '').replace(/&nbsp;/gi,' ').replace(/\s+/g,' ').trim();
+        }
+      }
+
+      function renderConclusion(targetEl, rawHtml){
+        if(!targetEl) return;
+        const raw = String(rawHtml || '');
+        const rawText = htmlToVisibleText(raw);
+        const sanitized = sanitizeHtml(raw);
+        const sanitizedText = htmlToVisibleText(sanitized);
+
+        // Prefer sanitized rich HTML when it has visible text.
+        if(sanitizedText.length){
+          targetEl.innerHTML = sanitized;
+          return;
+        }
+        // Fall back to plain text if there was content but sanitizer produced empty.
+        if(rawText.length){
+          targetEl.textContent = rawText;
+          return;
+        }
+        targetEl.innerHTML = '<div class="text-muted">Sin conclusiones para esta imagen.</div>';
+      }
+
+      function stripToText(html){
+        return String(html || '').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();
+      }
+
+      let reportsMenuOpen = true;
+      window.toggleReportsMenu = function(){
+        reportsMenuOpen = !reportsMenuOpen;
+        const menu = document.getElementById('reportsMenu');
+        if(menu) menu.style.display = reportsMenuOpen ? 'block' : 'none';
+      };
+
+      let modelsMenuOpen = false;
+      window.toggleModelsMenu = function(){
+        modelsMenuOpen = !modelsMenuOpen;
+        const menu = document.getElementById('modelsMenu');
+        if(menu) menu.style.display = modelsMenuOpen ? 'block' : 'none';
+      };
+
+      let implementationMenuOpen = false;
+      window.toggleImplementationMenu = function(){
+        implementationMenuOpen = !implementationMenuOpen;
+        const menu = document.getElementById('implementationMenu');
+        if(menu) menu.style.display = implementationMenuOpen ? 'block' : 'none';
+      };
+
+      async function loadModelsMenus(){
+        const modelsMenu = document.getElementById('modelsMenu');
+        const implMenu = document.getElementById('implementationMenu');
+        if(modelsMenu) modelsMenu.innerHTML = '<li><span class="text-muted small">Cargando...</span></li>';
+        if(implMenu) implMenu.innerHTML = '<li><span class="text-muted small">Cargando...</span></li>';
+        try{
+          const data = await apiGet('/supervisor/models');
+          const keys = (data && data.modelKeys) ? data.modelKeys : [];
+          const catalog = (data && data.modelCatalog) ? data.modelCatalog : [];
+          const labelMap = new Map((catalog||[]).map(m => [m.key, m.label]));
+
+          const items = keys.map(k => {
+            const label = labelMap.get(k) || k;
+            const href = '/modules/supervisor/index.html?model=' + encodeURIComponent(k) + '&label=' + encodeURIComponent(label);
+            return `<li><a href="${href}">${escapeHtml(label)}</a></li>`;
+          }).join('');
+
+          if(modelsMenu){
+            modelsMenu.innerHTML = items || '<li><span class="text-muted small">No autorizado.</span></li>';
+            modelsMenu.style.display = modelsMenuOpen ? 'block' : 'none';
+          }
+          if(implMenu){
+            implMenu.innerHTML = items || '<li><span class="text-muted small">No autorizado.</span></li>';
+            implMenu.style.display = implementationMenuOpen ? 'block' : 'none';
+          }
+        }catch(e){
+          if(modelsMenu) modelsMenu.innerHTML = '<li><span class="text-danger small">Error cargando.</span></li>';
+          if(implMenu) implMenu.innerHTML = '<li><span class="text-danger small">Error cargando.</span></li>';
+        }
+      }
+
+      function fmtDate(s){
+        const raw = String(s || '');
+        return raw ? raw.replace('T',' ').slice(0,19) : '';
+      }
+
+      const params = new URLSearchParams(window.location.search);
+      const reportId = params.get('id');
+
+      let current = null; // { report, images, observations, history }
+      let selectedIndex = 0;
+
+      function statusBadge(status){
+        const s = String(status || '');
+        if(s === 'IN_REVIEW') return '<span class="badge text-bg-warning">IN_REVIEW</span>';
+        if(s === 'OBSERVED') return '<span class="badge text-bg-secondary">OBSERVED</span>';
+        if(s === 'APPROVED') return '<span class="badge text-bg-success">APPROVED</span>';
+        return '<span class="badge text-bg-light">' + escapeHtml(s) + '</span>';
+      }
+
+      function render(){
+        const loading = document.getElementById('loading');
+        const main = document.getElementById('main');
+        if(loading) loading.style.display = 'none';
+        if(main) main.style.display = 'block';
+
+        const rep = current && current.report;
+        const images = (current && current.images) ? current.images : [];
+        const obs = (current && current.observations) ? current.observations : [];
+
+        const title = document.getElementById('title');
+        const subtitle = document.getElementById('subtitle');
+        const meta = document.getElementById('metaLine');
+        const badge = document.getElementById('statusBadge');
+
+        if(title) title.textContent = rep ? ('Informe #' + rep.id) : 'Revisión de Informe';
+        if(subtitle) subtitle.textContent = rep ? ('Analista: ' + String(rep.analyst_name || '-') ) : '';
+        if(meta) meta.textContent = rep ? ('Enviado: ' + fmtDate(rep.submitted_at) + ' | ID: ' + rep.id) : '';
+        if(badge) badge.innerHTML = statusBadge(rep ? rep.status : '');
+
+        const isInReview = rep && String(rep.status) === 'IN_REVIEW';
+        const isApproved = rep && String(rep.status) === 'APPROVED';
+
+        const lockedHint = document.getElementById('lockedHint');
+        if(lockedHint){
+          if(isApproved){
+            lockedHint.style.display = 'block';
+            lockedHint.textContent = 'Este reporte está APPROVED y está bloqueado (solo lectura).';
+          } else {
+            lockedHint.style.display = 'none';
+            lockedHint.textContent = '';
+          }
+        }
+
+        const btnApprove = document.getElementById('btnApprove');
+        const btnAddObs = document.getElementById('btnAddObs');
+
+        const hasAnyConclusion = images.some(i => htmlToVisibleText(i.analyst_conclusion).length > 0);
+
+        if(btnApprove){
+          btnApprove.disabled = !isInReview || !hasAnyConclusion;
+        }
+        if(btnAddObs){
+          btnAddObs.disabled = !isInReview;
+        }
+
+        // Left navigation
+        const list = document.getElementById('imagesList');
+        if(list){
+          if(!images.length){
+            list.innerHTML = '<div class="text-muted">No hay imágenes asociadas.</div>';
+          } else {
+            list.innerHTML = images.map((img, idx) => {
+              const label = img.model_label || img.model_type || 'Modelo';
+              const ref = img.image_ref || '';
+              const active = idx === selectedIndex;
+              const hasConclusion = htmlToVisibleText(img.analyst_conclusion).length > 0;
+              return `
+                <a href="#" class="list-group-item list-group-item-action ${active ? 'active' : ''}" onclick="window.selectImage(${idx}); return false;">
+                  <div class="d-flex justify-content-between align-items-center gap-2">
+                    <div class="text-truncate">
+                      <div class="fw-semibold">${escapeHtml(label)}</div>
+                      <div class="small ${active ? 'text-white-50' : 'text-muted'} text-truncate">${escapeHtml(ref)}</div>
+                    </div>
+                    <span class="badge ${hasConclusion ? (active ? 'text-bg-light' : 'text-bg-primary') : (active ? 'text-bg-light' : 'text-bg-secondary')}">
+                      ${hasConclusion ? 'OK' : 'Vacío'}
+                    </span>
+                  </div>
+                </a>`;
+            }).join('');
+          }
+        }
+
+        // Selected image area
+        const currentImg = images[selectedIndex] || null;
+        const imageTitle = document.getElementById('imageTitle');
+        const imageEl = document.getElementById('imageEl');
+        const conclusion = document.getElementById('analystConclusion');
+
+        if(imageTitle){
+          if(currentImg){
+            const label = currentImg.model_label || currentImg.model_type || '';
+            imageTitle.textContent = 'Imagen - ' + label;
+          } else {
+            imageTitle.textContent = 'Imagen';
+          }
+        }
+
+        if(imageEl){
+          imageEl.src = currentImg && currentImg.image_url ? currentImg.image_url : '';
+          imageEl.alt = currentImg ? ('Imagen ' + (currentImg.image_ref || '')) : '';
+        }
+
+        if(conclusion){
+          const html = currentImg ? (currentImg.analyst_conclusion || '') : '';
+          renderConclusion(conclusion, html);
+        }
+
+        // Observations
+        const obsList = document.getElementById('obsList');
+        if(obsList){
+          const legacyObsText = rep && rep.supervisor_observation ? String(rep.supervisor_observation || '') : '';
+          const legacyHas = legacyObsText.trim().length > 0;
+          const obsToRender = obs.length ? obs : (legacyHas ? [{
+            supervisor_name: rep && rep.observed_by ? ('Supervisor #' + rep.observed_by) : 'Supervisor',
+            supervisor_id: rep ? rep.observed_by : null,
+            observation: legacyObsText,
+            created_at: rep ? rep.observed_at : null
+          }] : []);
+
+          if(!obsToRender.length){
+            obsList.innerHTML = '<div class="text-muted">Sin observaciones.</div>';
+          } else {
+            obsList.innerHTML = obsToRender.map(o => {
+              const who = o.supervisor_name || ('Supervisor #' + o.supervisor_id);
+              const when = fmtDate(o.created_at);
+              const txt = o.observation || '';
+              return `
+                <div class="border rounded p-2 mb-2">
+                  <div class="d-flex justify-content-between gap-2">
+                    <div class="fw-semibold">${escapeHtml(who)}</div>
+                    <div class="text-muted small">${escapeHtml(when)}</div>
+                  </div>
+                  <div class="mt-1">${escapeHtml(txt)}</div>
+                </div>`;
+            }).join('');
+          }
+        }
+      }
+
+      window.selectImage = function(idx){
+        selectedIndex = Math.max(0, Math.min((current?.images?.length || 1) - 1, Number(idx) || 0));
+        render();
+        return false;
+      };
+
+      async function load(){
+        if(!reportId){
+          document.getElementById('loading').innerHTML = '<div class="text-danger">Falta el parámetro id.</div>';
+          return;
+        }
+        try{
+          const data = await apiGet('/supervisor/reports/' + encodeURIComponent(reportId));
+          current = data;
+          selectedIndex = 0;
+          render();
+        }catch(e){
+          document.getElementById('loading').innerHTML = '<div class="text-danger">No se pudo cargar el reporte.</div>';
+        }
+      }
+
+      async function approve(){
+        if(!current || !current.report) return;
+        const rep = current.report;
+        if(String(rep.status) !== 'IN_REVIEW') return;
+
+        const images = current.images || [];
+        const hasAny = images.some(i => stripToText(i.analyst_conclusion).length > 0);
+        if(!hasAny){
+          alert('No se puede aprobar un reporte sin conclusiones.');
+          return;
+        }
+
+        const btn = document.getElementById('btnApprove');
+        if(btn) btn.disabled = true;
+        try{
+          await apiPost('/supervisor/reports/' + encodeURIComponent(rep.id) + '/approve', {});
+          await load();
+        }catch(e){
+          alert('No se pudo aprobar el reporte.');
+          await load();
+        }
+      }
+
+      function openObsComposer(open){
+        const el = document.getElementById('obsComposer');
+        if(el) el.style.display = open ? 'block' : 'none';
+        if(open){
+          try{ document.getElementById('obsText')?.focus(); }catch(_e){}
+        }
+      }
+
+      async function submitObservation(){
+        if(!current || !current.report) return;
+        const rep = current.report;
+        if(String(rep.status) !== 'IN_REVIEW') return;
+
+        const txt = String(document.getElementById('obsText')?.value || '').trim();
+        if(!txt){
+          alert('La observación es obligatoria.');
+          return;
+        }
+
+        const images = current.images || [];
+        const currentImg = images[selectedIndex] || null;
+
+        const btn = document.getElementById('btnSubmitObs');
+        if(btn) btn.disabled = true;
+        try{
+          await apiPost('/supervisor/reports/' + encodeURIComponent(rep.id) + '/observe', {
+            observation: txt,
+            reportImageId: currentImg ? currentImg.id : null
+          });
+          document.getElementById('obsText').value = '';
+          openObsComposer(false);
+          await load();
+        }catch(e){
+          alert('No se pudo registrar la observación.');
+          await load();
+        }finally{
+          if(btn) btn.disabled = false;
+        }
+      }
+
+      document.getElementById('btnApprove')?.addEventListener('click', approve);
+      document.getElementById('btnAddObs')?.addEventListener('click', () => openObsComposer(true));
+      document.getElementById('btnCancelObs')?.addEventListener('click', () => openObsComposer(false));
+      document.getElementById('btnSubmitObs')?.addEventListener('click', submitObservation);
+
+      loadModelsMenus();
+      load();
+    }
+  </script>
+</body>
+</html>
